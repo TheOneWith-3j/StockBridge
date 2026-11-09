@@ -1,0 +1,28 @@
+{
+  "name": "stockbridge-platform",
+  "version": "1.0.0",
+  "description": "StockBridge: Dynamic Microservice Provisioning & Discovery Platform for Financial Time-Series Analytics",
+  "private": true,
+  "scripts": {
+    "setup": "npm install && npm --prefix registry install && npm --prefix data-loader install && npm --prefix client install && npm --prefix packages/service-client install",
+    "docker:up": "docker-compose up --build",
+    "docker:down": "docker-compose down -v",
+    "test": "echo \"Running suite of health checks and unit tests across services...\""
+  },
+  "workspaces": [
+    "registry",
+    "packages/*",
+    "data-loader",
+    "services/*",
+    "client"
+  ],
+  "keywords": [
+    "microservices",
+    "service-registry",
+    "dynamic-provisioning",
+    "fault-tolerance",
+    "software-architecture"
+  ],
+  "author": "Group 14 (Dhyey, Hassan, Shayan, Jash)",
+  "license": "ISC"
+}
