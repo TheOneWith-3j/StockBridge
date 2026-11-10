@@ -1,8 +1,18 @@
-name: Deploy client to Vercel
+name: Client CI and Vercel production
 
 on:
   push:
     branches:
+      - develop
+      - prod
+    paths:
+      - "client/**"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/vercel-production.yml"
+  pull_request:
+    branches:
+      - develop
       - prod
     paths:
       - "client/**"
@@ -24,11 +34,10 @@ env:
   VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
 
 jobs:
-  deploy:
+  test:
     runs-on: ubuntu-latest
-    environment: production
     steps:
-      - name: Check out production
+      - name: Check out change
         uses: actions/checkout@v4
 
       - name: Set up Node.js
@@ -45,6 +54,24 @@ jobs:
 
       - name: Build client
         run: npm --workspace @stockbridge/client run build
+
+  deploy:
+    if: (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/prod') || (github.event_name == 'push' && github.ref == 'refs/heads/prod')
+    needs: test
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - name: Check out production
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
 
       - name: Install Vercel CLI
         run: npm install --global vercel@41.4.1
