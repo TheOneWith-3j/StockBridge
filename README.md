@@ -67,9 +67,10 @@ The repository uses this promotion path:
 feature branch -> develop -> prod -> Vercel production
 ```
 
-Pull requests into `develop` and `prod` run the client test and build checks.
-A push to `prod` runs those checks first and deploys the prebuilt client to
-Vercel only when they pass.
+Pull requests targeting `prod` run the client test and build checks. A push to
+`prod` runs those checks first and deploys the prebuilt client to Vercel only
+when they pass. Pull requests targeting `develop` do not invoke this production
+workflow.
 
 The deployment workflow requires these GitHub Actions secrets:
 

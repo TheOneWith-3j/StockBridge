@@ -1,9 +1,8 @@
-name: Client CI and Vercel production
+name: Production promotion checks and deploy
 
 on:
   push:
     branches:
-      - develop
       - prod
     paths:
       - "client/**"
@@ -12,7 +11,6 @@ on:
       - ".github/workflows/vercel-production.yml"
   pull_request:
     branches:
-      - develop
       - prod
     paths:
       - "client/**"
