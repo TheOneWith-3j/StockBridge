@@ -1,0 +1,137 @@
+openapi: 3.0.3
+info:
+  title: StockBridge Service Registry API
+  version: 0.1.0
+  description: >
+    Draft contract. The GUI uses only GET /services and GET /health.
+    Services use register, heartbeat and deregister.
+    Entries are soft state: an instance that stops sending heartbeats is dropped
+    after ttlSeconds.
+servers:
+  - url: http://localhost:4000
+    description: local primary registry
+  - url: http://localhost:4001
+    description: local backup registry
+
+paths:
+  /health:
+    get:
+      summary: Liveness check
+      responses:
+        "200":
+          description: Registry is up
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, role]
+                properties:
+                  status: { type: string, enum: [ok] }
+                  role: { type: string, enum: [primary, backup] }
+
+  /services:
+    get:
+      summary: Search live services
+      parameters:
+        - name: q
+          in: query
+          required: false
+          description: Case-insensitive substring over name, description and tags. Omit to list all.
+          schema: { type: string, maxLength: 100 }
+      responses:
+        "200":
+          description: Matching services (possibly empty)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [services]
+                properties:
+                  services:
+                    type: array
+                    items: { $ref: "#/components/schemas/Service" }
+        "400": { $ref: "#/components/responses/Error" }
+        "500": { $ref: "#/components/responses/Error" }
+    post:
+      summary: Register a service instance
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Registration" }
+      responses:
+        "201":
+          description: Registered
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [instanceId, heartbeatIntervalSeconds, ttlSeconds]
+                properties:
+                  instanceId: { type: string, format: uuid }
+                  heartbeatIntervalSeconds: { type: integer, example: 10 }
+                  ttlSeconds: { type: integer, example: 30 }
+        "400": { $ref: "#/components/responses/Error" }
+
+  /services/{instanceId}/heartbeat:
+    put:
+      summary: Refresh an instance's lease
+      parameters:
+        - { name: instanceId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "204": { description: Lease refreshed }
+        "404": { $ref: "#/components/responses/Error" }
+
+  /services/{instanceId}:
+    delete:
+      summary: Deregister an instance
+      parameters:
+        - { name: instanceId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "204": { description: Removed }
+        "404": { $ref: "#/components/responses/Error" }
+
+components:
+  schemas:
+    Registration:
+      type: object
+      required: [serviceId, name, description, url, healthUrl, version]
+      properties:
+        serviceId:   { type: string, example: s7-moving-average, description: Stable id shared by all instances of one service }
+        name:        { type: string, example: Moving Average }
+        description: { type: string, example: 20- and 50-day moving averages with a trend label. }
+        url:         { type: string, format: uri, description: Page the GUI opens for this service }
+        healthUrl:   { type: string, format: uri }
+        version:     { type: string, example: 1.0.0 }
+        tags:        { type: array, items: { type: string }, example: [trend, indicators] }
+
+    Service:
+      type: object
+      required: [serviceId, name, description, url, version, lastHeartbeat]
+      properties:
+        serviceId:     { type: string }
+        name:          { type: string }
+        description:   { type: string }
+        url:           { type: string, format: uri }
+        version:       { type: string }
+        tags:          { type: array, items: { type: string } }
+        lastHeartbeat: { type: string, format: date-time }
+
+    ErrorBody:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code:    { type: string, example: INVALID_QUERY }
+            message: { type: string, description: What went wrong }
+            hint:    { type: string, description: How to fix it }
+
+  responses:
+    Error:
+      description: Error
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorBody" }
