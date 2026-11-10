@@ -29,4 +29,6 @@ Thumbs.db
 
 # Database data persistence (when mounted locally)
 pgdata/
-docs
+
+# TypeScript build metadata
+*.tsbuildinfo

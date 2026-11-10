@@ -1,0 +1,7 @@
+.page { display: grid; min-height: 100vh; place-items: center; padding: 1.5rem; background: #f5f7fa; color: #102a43; }
+.card { width: min(100%, 520px); padding: 2rem; border: 1px solid #d9e2ec; border-radius: 14px; background: #fff; box-shadow: 0 8px 24px rgb(16 42 67 / 8%); }
+.eyebrow { margin: 0 0 .75rem; color: #0b6e99; font-size: .75rem; font-weight: 700; letter-spacing: .16em; }
+h1 { margin: 0 0 .75rem; }
+button { padding: .7rem 1rem; border: 0; border-radius: 7px; background: #0b6e99; color: #fff; cursor: pointer; font-weight: 700; }
+details { margin-top: 1.5rem; color: #627d98; }
+pre { overflow: auto; white-space: pre-wrap; }
