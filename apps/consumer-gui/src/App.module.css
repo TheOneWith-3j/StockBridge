@@ -1,0 +1,15 @@
+.shell { min-height: 100vh; background: #f5f7fa; }
+.header { padding: 5rem max(1.5rem, calc((100% - 1120px) / 2)) 3rem; background: #102a43; color: #fff; }
+.eyebrow { margin: 0 0 1rem; color: #7dd3fc; font-size: .78rem; font-weight: 700; letter-spacing: .18em; }
+h1 { max-width: 700px; margin: 0; font-size: clamp(2.4rem, 6vw, 4.5rem); line-height: 1.03; }
+.lede { max-width: 580px; margin: 1.25rem 0 2rem; color: #d9e2ec; font-size: 1.1rem; }
+.searchLabel { display: block; margin-bottom: .5rem; font-weight: 700; }
+input { width: min(100%, 620px); padding: 1rem 1.1rem; border: 2px solid transparent; border-radius: 8px; color: #102a43; font: inherit; }
+input:focus { outline: 3px solid #7dd3fc; }
+.results { max-width: 1120px; padding: 2rem max(1.5rem, calc((100% - 1120px) / 2)) 5rem; margin: auto; }
+.status { display: flex; justify-content: space-between; gap: 1rem; margin-bottom: 1.25rem; color: #627d98; font-size: .9rem; }
+.registry { color: #0b6e99; font-weight: 700; text-transform: capitalize; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1rem; }
+.message { display: grid; gap: .4rem; padding: 2rem 0; color: #486581; }
+.error { padding: 1.25rem; border-left: 4px solid #d64545; background: #fff5f5; color: #8a1c1c; }
+@media (max-width: 600px) { .header { padding-top: 3rem; } .status { align-items: flex-start; flex-direction: column; } }
