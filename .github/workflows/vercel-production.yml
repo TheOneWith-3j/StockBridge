@@ -77,9 +77,12 @@ jobs:
 
       - name: Pull production settings
         run: vercel pull --yes --environment=production
+        working-directory: client
 
       - name: Build Vercel artifact
         run: vercel build --prod
+        working-directory: client
 
       - name: Deploy production artifact
         run: vercel deploy --prebuilt --prod --yes
+        working-directory: client
