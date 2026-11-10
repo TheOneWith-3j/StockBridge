@@ -1,0 +1,59 @@
+name: Deploy client to Vercel
+
+on:
+  push:
+    branches:
+      - prod
+    paths:
+      - "client/**"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/vercel-production.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: vercel-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+  VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+  VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - name: Check out production
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Test client
+        run: npm --workspace @stockbridge/client test
+
+      - name: Build client
+        run: npm --workspace @stockbridge/client run build
+
+      - name: Install Vercel CLI
+        run: npm install --global vercel@41.4.1
+
+      - name: Pull production settings
+        run: vercel pull --yes --environment=production
+
+      - name: Build Vercel artifact
+        run: vercel build --prod
+
+      - name: Deploy production artifact
+        run: vercel deploy --prebuilt --prod --yes
