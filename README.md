@@ -8,6 +8,8 @@ The project is being developed for the CS4471/CS9549 Software Architectures
 course project. The implementation uses Option A of the assignment: historical
 stock data sourced ahead of time from Alpha Vantage.
 
+Checkout the project here -> [StockBridge](https://stockbridge-client.vercel.app) 
+
 ## Current implementation
 
 The first implemented component is the consumer client in [`client/`](./client):
