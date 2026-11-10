@@ -1,1 +1,0 @@
-{"root":["./src/app.test.tsx","./src/app.tsx","./src/main.tsx","./src/vite-env.d.ts","./src/api/config.ts","./src/api/registryclient.ts","./src/api/types.ts","./src/components/errorboundary.tsx","./src/components/servicecard.tsx","./src/mocks/browser.ts","./src/mocks/handlers.ts","./src/mocks/services.ts","./src/test/setup.ts","./vite.config.ts"],"version":"5.9.3"}
