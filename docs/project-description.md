@@ -116,6 +116,11 @@ promotion path is:
 feature branch -> develop -> prod -> Vercel deployment
 ```
 
+The production workflow runs checks only for pull requests targeting `prod`
+and for pushes to `prod`. It does not create Vercel deployment activity for
+pull requests targeting `develop`. A new Vercel version is deployed only after
+the tested change has been merged into `prod`.
+
 The remaining backend work is to implement the registry, data loader,
 PostgreSQL schema, and the required minimum of five stock services.
 
