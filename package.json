@@ -9,7 +9,7 @@
     "build": "npm run build --workspaces --if-present"
   },
   "workspaces": [
-    "apps/consumer-gui",
+    "client",
     "registry",
     "packages/*",
     "data-loader",
