@@ -1,4 +1,4 @@
-name: Client CI and Vercel production
+name: Production promotion checks and deploy
 
 on:
   push:
