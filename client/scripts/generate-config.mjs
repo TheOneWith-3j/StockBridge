@@ -1,6 +1,6 @@
 import { writeFile } from "node:fs/promises";
 
-const registryUrls = (process.env.REGISTRY_URLS ?? "http://localhost:4000,http://localhost:4001")
+const registryUrls = (process.env.REGISTRY_URLS ?? "http://localhost:4001,http://localhost:4002")
   .split(",")
   .map((url) => url.trim())
   .filter(Boolean);

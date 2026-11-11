@@ -1,4 +1,4 @@
-const fallbackUrls = ["http://localhost:4000", "http://localhost:4001"];
+const fallbackUrls = ["http://localhost:4001", "http://localhost:4002"];
 
 export function getConfig() {
   const config = window.__CONFIG__;
