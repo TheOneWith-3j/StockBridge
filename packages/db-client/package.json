@@ -1,0 +1,10 @@
+{
+  "name": "@stockbridge/db-client",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "StockBridge Shared Read-Only Database Connector for Microservices",
+  "main": "index.js",
+  "dependencies": {
+    "pg": "^8.11.5"
+  }
+}
