@@ -34,10 +34,10 @@ const peerSync = {
         const wasAlive = this.peerAlive;
         this.peerAlive = res.ok;
 
-        // On reconnect, pull the peer's snapshot so we stay in sync
-        if (!wasAlive && this.peerAlive && ROLE === 'BACKUP') {
+        // Periodic state synchronization: Backup reconciles with Primary's active snapshot
+        if (this.peerAlive && ROLE === 'BACKUP') {
           const data = await fetch(`${PEER_URL}/api/services?includeUnhealthy=true`).then(r => r.json());
-          if (data.services) store.applySnapshot(data.services);
+          if (data?.services) store.applySnapshot(data.services);
         }
       } catch {
         this.peerAlive = false;

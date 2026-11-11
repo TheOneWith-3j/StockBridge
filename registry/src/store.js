@@ -62,6 +62,16 @@ export function search(term) {
 
 export function applySnapshot(entries) {
   const now = Date.now();
+  const incomingIds = new Set(entries.map(e => e.serviceId));
+
+  // Remove any stale services not present in peer snapshot
+  for (const id of services.keys()) {
+    if (!incomingIds.has(id)) {
+      services.delete(id);
+    }
+  }
+
+  // Upsert incoming entries with refreshed heartbeat
   for (const entry of entries) {
     services.set(entry.serviceId, { ...entry, lastHeartbeat: now });
   }
