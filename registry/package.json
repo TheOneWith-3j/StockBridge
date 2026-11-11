@@ -1,0 +1,16 @@
+{
+  "name": "@stockbridge/registry",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "StockBridge Service Registry — Primary and Backup",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "start:primary": "PORT=4001 NODE_ROLE=PRIMARY node src/server.js",
+    "start:backup": "PORT=4002 NODE_ROLE=BACKUP node src/server.js"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "express": "^4.19.2"
+  }
+}
