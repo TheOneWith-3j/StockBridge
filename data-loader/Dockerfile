@@ -1,0 +1,11 @@
+FROM node:20-alpine
+
+WORKDIR /app/data-loader
+
+COPY data-loader/package*.json ./
+RUN npm install --omit=dev
+
+COPY data-loader/src/ ./src/
+COPY data-loader/config/ ./config/
+
+CMD ["node", "src/index.js", "load"]
