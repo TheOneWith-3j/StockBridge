@@ -1,72 +1,48 @@
-# StockBridge database schema (contract version 2)
+# Database schema
 
-The schema in `database/init.sql` is the only thing the data loader shares with
-services S1–S7 (ASR4). Treat it as a contract: columns may be added, but nothing
-here is renamed or removed without the whole team agreeing.
+Defined in `database/init.sql`. Services S1-S7 read from it, only the data loader writes to it.
 
-| Version | Change |
-|---|---|
-| 1 | `companies`, `daily_stock_prices`, roles `stock_writer` and `stock_reader` |
-| 2 | Added `trading_days`, `load_runs`, `load_run_items`, `daily_stock_prices.updated_at`; reader is forced read-only with a 3 s query timeout; writer lost DELETE |
-
-After pulling a new version, recreate the local database once, because the init
-file only runs on an empty volume:
+If you pull a change to `init.sql`, recreate your local database (the init file only runs on an empty volume):
 
 ```bash
 npm run docker:down
-```
-
-```bash
 npm run docker:up
 ```
 
-## Who can do what (ASR5)
+Then run `npm run seed` in `data-loader/` to load the prices.
 
-| Role | Used by | Rights |
+## Roles
+
+| Role | Used by | Can do |
 |---|---|---|
-| `stock_writer` | data loader only | SELECT, INSERT, UPDATE. No DELETE, TRUNCATE or DDL |
-| `stock_reader` | S1–S7 via `packages/db-client` | SELECT only; every transaction is read-only; queries are cancelled after 3 s |
+| `stock_writer` | data loader | SELECT, INSERT, UPDATE |
+| `stock_reader` | S1-S7 (`packages/db-client`) | SELECT only, 3s query timeout |
 
 ## Tables
 
-### `companies`
-One row per supported ticker. A ticker is valid if and only if it is in this table.
+**companies** - one row per supported ticker.
+`ticker` (PK), `name`, `sector`, `currency`, `created_at`, `updated_at`
 
-`ticker` (PK, uppercase), `name`, `sector`, `currency`, `created_at`, `updated_at`
+**daily_stock_prices** - one row per ticker per trading day, PK `(ticker, trade_date)`.
+`open_price`, `high_price`, `low_price`, `close_price` are `NUMERIC(12,4)`, `volume` is `BIGINT`.
 
-### `daily_stock_prices`
-One row per ticker per trading day. Primary key `(ticker, trade_date)`.
+- If a day is missing there is no row for it. Prices are never 0 or NULL.
+- Prices are not adjusted for splits or dividends.
+- We only have about 100 trading days of history (free API limit). It grows by one day each time the loader runs.
 
-`ticker`, `trade_date`, `open_price`, `high_price`, `low_price`, `close_price`
-(all `NUMERIC(12,4)`), `volume` (`BIGINT`), `created_at`, `updated_at`
+**trading_days** - one row per date that has prices. `trade_date` (PK), `ticker_count`.
 
-Rules services can rely on:
+**load_runs**, **load_run_items** - log of loader runs, one row per run and one row per ticker in a run.
 
-- A missing day is an **absent row**. Prices are never 0 or NULL.
-- `high_price` is at least `low_price`, and both bracket open and close.
-- Prices are raw as-traded values from Alpha Vantage. They are **not adjusted
-  for stock splits or dividends**.
-- History starts about 100 trading days before the first load and grows by one
-  day per trading day.
+## Example queries
 
-### `trading_days`
-One row per date on which at least one ticker has a price.
-`trade_date` (PK), `ticker_count`.
-
-### `load_runs` and `load_run_items`
-The loader's log: one `load_runs` row per run, one `load_run_items` row per
-ticker in that run. Services can read `max(finished_at)` to show "data as of".
-
-## Query recipes
-
-Nearest earlier trading day for a weekend or holiday (S2, S5, S6):
+Nearest earlier trading day (for weekends and holidays):
 
 ```sql
 SELECT max(trade_date) FROM trading_days WHERE trade_date <= $1;
 ```
 
-Percent change for all tickers between two dates in one query (S6). Tickers
-missing either date drop out of the result instead of showing a false value:
+Percent change for all tickers between two dates (S6):
 
 ```sql
 WITH d AS (
@@ -82,7 +58,7 @@ SELECT s.ticker, d.start_date, d.end_date,
  ORDER BY pct_change DESC;
 ```
 
-Closes for several tickers aligned by date, with gaps visible as NULL (S3):
+Closes for several tickers lined up by date, missing days come back as NULL (S3):
 
 ```sql
 SELECT td.trade_date, c.ticker, p.close_price
@@ -93,8 +69,7 @@ SELECT td.trade_date, c.ticker, p.close_price
  ORDER BY td.trade_date, c.ticker;
 ```
 
-20-day and 50-day moving averages (S7). `n50` below 50 means there is not
-enough history before that day:
+20 and 50 day moving averages (S7). If `n50` is under 50 there isn't enough history for that day:
 
 ```sql
 SELECT * FROM (

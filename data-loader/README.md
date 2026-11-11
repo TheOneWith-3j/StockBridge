@@ -1,61 +1,55 @@
-# StockBridge data loader
+# Data loader
 
-Downloads daily prices from Alpha Vantage ahead of time and stores them in
-PostgreSQL. It is the only component with write access to the database (ASR5),
-and no service ever calls Alpha Vantage itself (ASR7).
+Pulls daily stock prices from Alpha Vantage and saves them to PostgreSQL. This is the only thing that writes to the database. The services just read from it and never call Alpha Vantage.
 
-It runs once and exits, so on IBM Cloud it is a Code Engine **job**, not an app.
+It runs once and exits, so on IBM Cloud it should be a Code Engine job and not an app.
 
-## What one run does
+## Setup
 
-1. Takes a database lock so two runs cannot overlap, and opens a `load_runs` row.
-2. Makes sure every ticker in `config/tickers.json` exists in `companies`.
-3. For each ticker, one request to `TIME_SERIES_DAILY` (`outputsize=compact`,
-   the latest 100 trading days), 15 seconds apart.
-4. Checks every row: real weekday date, not in the future, prices above zero,
-   high at least low, open and close inside the high/low range, whole-number
-   volume, no duplicate dates. Bad rows are counted and logged, never stored.
-5. Writes the good rows. New dates are inserted, changed values updated,
-   identical rows left alone, so rerunning is safe.
-6. Rebuilds `trading_days`, closes the `load_runs` row, and writes a CSV backup
-   to `database/seed/daily_stock_prices.csv`.
+```bash
+npm install
+```
 
-If Alpha Vantage answers with its rate-limit message the run stops immediately
-and is marked `partial`. A rerun within 12 hours skips tickers that already
-loaded, so it only spends requests on the ones that are missing.
+Settings come from the `.env` file in the repo root (copy `.env.example`). You need `DB_USER_RW` and `DB_PASSWORD_RW`, and `ALPHA_VANTAGE_API_KEY` if you want to run a load.
 
 ## Commands
 
-Run these from `data-loader/` after `npm install`. Configuration comes from the
-repo-root `.env` (copy `.env.example`) or from real environment variables.
-
 | Command | What it does |
 |---|---|
-| `npm run load` | Fetch from Alpha Vantage and store. Uses up to 20 of the 25 daily requests |
-| `npm run seed` | Load `database/seed/daily_stock_prices.csv` into the database. No API calls |
-| `npm run export` | Write all stored prices to that CSV |
-| `npm test` | Unit tests. No database or network needed |
-| `npm run test:db` | Database tests against the local Docker PostgreSQL |
+| `npm run load` | Get prices from Alpha Vantage and save them (20 API calls, about 5 min) |
+| `npm run seed` | Load `database/seed/daily_stock_prices.csv` into the database, no API key needed |
+| `npm run export` | Write the prices in the database back to that CSV |
+| `npm test` | Unit tests |
+| `npm run test:db` | Tests against the local Docker database |
 
-## Configuration
+If you just need data locally, run `npm run seed`.
 
-| Variable | Default | Meaning |
-|---|---|---|
-| `ALPHA_VANTAGE_API_KEY` | none, required for `load` | Free key from alphavantage.co |
-| `DB_HOST`, `DB_PORT`, `DB_NAME` | `localhost`, `5432`, `stockbridge_db` | Database location |
-| `DB_USER_RW`, `DB_PASSWORD_RW` | none, required | The `stock_writer` login |
-| `DB_SSL`, `DB_CA_CERT` | off | Set `DB_SSL=true` for IBM Cloud Databases |
-| `AV_REQUEST_DELAY_MS` | `15000` | Pause between requests |
-| `AV_MAX_RETRIES` | `3` | Attempts per ticker on network errors |
-| `AV_DAILY_REQUEST_LIMIT` | `25` | Hard cap on requests per run |
-| `SKIP_IF_LOADED_WITHIN_HOURS` | `12` | Skip tickers a recent run already loaded |
-| `LOG_LEVEL` | `info` | `debug`, `info`, `warn` or `error` |
+## How a load works
 
-## Limits to know about
+1. Adds the tickers from `config/tickers.json` to `companies`.
+2. Gets the last 100 trading days for each ticker, 15 seconds apart.
+3. Checks each row (valid date, prices above 0, high >= low, no duplicates) and skips bad ones.
+4. Inserts new rows and updates changed ones, so it's safe to run again.
+5. Updates `trading_days`, saves the run to `load_runs` and rewrites the seed CSV.
 
-- A free key returns only the latest 100 trading days per ticker. Older days
-  cannot be downloaded again, which is why the CSV backup matters.
-- Prices are raw and not adjusted for stock splits. The loader logs a warning
-  and notes it in `load_run_items` when a close moves more than 40% in a day.
-- Run it after the US market closes. If it runs during the session, today's
-  unfinished bar is held back and picked up by the next run.
+If Alpha Vantage rate limits us the run stops. Running it again within 12 hours only fetches the tickers that were missed.
+
+## Settings
+
+| Variable | Default |
+|---|---|
+| `ALPHA_VANTAGE_API_KEY` | required for `load` |
+| `DB_HOST`, `DB_PORT`, `DB_NAME` | `localhost`, `5432`, `stockbridge_db` |
+| `DB_USER_RW`, `DB_PASSWORD_RW` | required |
+| `DB_SSL` | `false` |
+| `AV_REQUEST_DELAY_MS` | `15000` |
+| `AV_MAX_RETRIES` | `3` |
+| `AV_DAILY_REQUEST_LIMIT` | `25` |
+| `SKIP_IF_LOADED_WITHIN_HOURS` | `12` |
+| `LOG_LEVEL` | `info` |
+
+## Notes
+
+- The free key only returns the last 100 trading days and allows 25 requests a day.
+- Prices are not split adjusted. The loader logs a warning if a close moves more than 40% in a day.
+- Run it after the market closes (5pm ET). If it runs earlier, today's row is skipped until the next run.
