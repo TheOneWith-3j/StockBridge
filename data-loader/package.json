@@ -1,0 +1,21 @@
+{
+  "name": "@stockbridge/data-loader",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "StockBridge Data Loader: preloads Alpha Vantage daily prices into PostgreSQL (the only writer)",
+  "main": "src/index.js",
+  "engines": {
+    "node": ">=20.12"
+  },
+  "scripts": {
+    "start": "node src/index.js load",
+    "load": "node src/index.js load",
+    "export": "node src/index.js export",
+    "seed": "node src/index.js seed",
+    "test": "node --test test/unit/*.test.js",
+    "test:db": "RUN_DB_TESTS=1 node --test test/integration/*.test.js"
+  },
+  "dependencies": {
+    "pg": "^8.11.5"
+  }
+}
