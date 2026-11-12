@@ -34,7 +34,7 @@ export function App() {
         {result.isLoading && <p className={styles.message}>Loading available services…</p>}
         {result.error && (
           <div className={`${styles.message} ${styles.error}`}>
-            <strong>We couldn’t reach any service registry.</strong>
+            <strong>We couldn't reach any service registry.</strong>
             <span>{result.error.message}</span>
             {result.error instanceof Error && "hint" in result.error && <span>{String(result.error.hint)}</span>}
           </div>

@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 
-registry_urls="${REGISTRY_URLS:-http://localhost:4000,http://localhost:4001}"
+registry_urls="${REGISTRY_URLS:-http://localhost:4001,http://localhost:4002}"
 api_mode="${API_MODE:-live}"
 urls_json=$(printf '%s' "$registry_urls" | awk -v RS=',' 'BEGIN { printf "[" } { if (NR > 1) printf ","; printf "\"%s\"", $0 } END { printf "]" }')
 

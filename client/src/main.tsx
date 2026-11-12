@@ -5,6 +5,15 @@ import "./styles.css";
 import { getConfig } from "./api/config";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      retry: 1,
+      refetchOnWindowFocus: false,
+    },
+  },
+});
+
 async function start() {
   if (getConfig().apiMode === "mock") {
     const { worker } = await import("./mocks/browser");
@@ -12,7 +21,7 @@ async function start() {
   }
   ReactDOM.createRoot(document.getElementById("root")!).render(
     <ErrorBoundary>
-      <QueryClientProvider client={new QueryClient()}>
+      <QueryClientProvider client={queryClient}>
         <App />
       </QueryClientProvider>
     </ErrorBoundary>

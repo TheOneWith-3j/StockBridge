@@ -51,7 +51,11 @@ export function ServiceModal({ service, onClose }: ServiceModalProps) {
 
     try {
       const endpoint = isHistoricalService ? "/api/historical" : "/api/roi";
-      const url = new URL(endpoint, service.url);
+      const baseUrl = service.url.startsWith("http://") || service.url.startsWith("https://") 
+        ? service.url 
+        : `http://localhost:5001`;
+      
+      const url = new URL(endpoint, baseUrl);
       
       if (isHistoricalService) {
         url.searchParams.set("ticker", ticker);
