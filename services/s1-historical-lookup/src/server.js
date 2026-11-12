@@ -10,6 +10,30 @@ const app = express();
 app.use(cors());
 app.use(express.json());
 
+// In-Memory LRU Cache for immutable historical stock data
+// SEI Performance Tactic: Maintain Multiple Copies of Data (Bass Ch. 9)
+const queryCache = new Map();
+const CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes
+const MAX_CACHE_ENTRIES = 100;
+
+function getCached(key) {
+  const item = queryCache.get(key);
+  if (!item) return null;
+  if (Date.now() - item.cachedAt > CACHE_TTL_MS) {
+    queryCache.delete(key);
+    return null;
+  }
+  return item.data;
+}
+
+function setCache(key, data) {
+  if (queryCache.size >= MAX_CACHE_ENTRIES) {
+    const oldestKey = queryCache.keys().next().value;
+    queryCache.delete(oldestKey);
+  }
+  queryCache.set(key, { data, cachedAt: Date.now() });
+}
+
 // ISO 8601 YYYY-MM-DD validator
 function isValidDateString(str) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(str)) return false;
@@ -54,6 +78,16 @@ app.get('/api/historical', async (req, res) => {
     }
 
     const cleanTicker = ticker.trim().toUpperCase();
+    const cacheKey = `${cleanTicker}:${startDate}:${endDate}`;
+
+    const cachedData = getCached(cacheKey);
+    if (cachedData) {
+      return res.json({
+        ...cachedData,
+        cached: true,
+        queryDurationMs: 0,
+      });
+    }
 
     // Check if company exists in master table
     const companyResult = await query(
