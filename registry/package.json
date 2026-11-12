@@ -7,7 +7,7 @@
   "scripts": {
     "start": "node src/server.js",
     "start:primary": "node src/server.js",
-    "start:backup": "node --env-file-if-exists=.env.backup src/server.js"
+    "start:backup": "PORT=4002 NODE_ROLE=BACKUP node --env-file-if-exists=.env.backup src/server.js"
   },
   "dependencies": {
     "cors": "^2.8.5",

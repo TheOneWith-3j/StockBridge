@@ -18,6 +18,109 @@ services:
       timeout: 5s
       retries: 5
 
+  registry-primary:
+    build:
+      context: .
+      dockerfile: registry/Dockerfile
+    environment:
+      PORT: 4001
+      NODE_ROLE: PRIMARY
+      PEER_REGISTRY_URL: http://registry-backup:4002
+    ports:
+      - "4001:4001"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4001/api/health').then(r => { if (!r.ok) process.exit(1) }).catch(() => process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  registry-backup:
+    build:
+      context: .
+      dockerfile: registry/Dockerfile
+    environment:
+      PORT: 4002
+      NODE_ROLE: BACKUP
+      PEER_REGISTRY_URL: http://registry-primary:4001
+    ports:
+      - "4002:4002"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4002/api/health').then(r => { if (!r.ok) process.exit(1) }).catch(() => process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  data-loader:
+    build:
+      context: .
+      dockerfile: data-loader/Dockerfile
+    command: ["node", "src/index.js", "seed"]
+    environment:
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: stockbridge_db
+      DB_USER_RW: stock_writer
+      DB_PASSWORD_RW: writer_secure_pass_2026
+      LOG_LEVEL: info
+    volumes:
+      - ./database/seed:/app/database/seed:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  s1-historical-lookup:
+    build:
+      context: .
+      dockerfile: services/s1-historical-lookup/Dockerfile
+    environment:
+      PORT: 5001
+      SERVICE_URL: ${S1_PUBLIC_URL:-http://localhost:5001}
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: stockbridge_db
+      DB_USER_RO: stock_reader
+      DB_PASSWORD_RO: reader_secure_pass_2026
+      PRIMARY_REGISTRY_URL: http://registry-primary:4001
+      BACKUP_REGISTRY_URL: http://registry-backup:4002
+    ports:
+      - "5001:5001"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      registry-primary:
+        condition: service_healthy
+      registry-backup:
+        condition: service_healthy
+      data-loader:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5001/health').then(r => { if (!r.ok) process.exit(1) }).catch(() => process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  client:
+    build:
+      context: ./client
+      dockerfile: Dockerfile
+    environment:
+      API_MODE: live
+      REGISTRY_URLS: http://localhost:4001,http://localhost:4002
+    ports:
+      - "5173:80"
+    depends_on:
+      registry-primary:
+        condition: service_healthy
+      registry-backup:
+        condition: service_healthy
+
 volumes:
   pgdata:
     driver: local

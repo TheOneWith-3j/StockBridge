@@ -7,5 +7,6 @@ RUN npm install --omit=dev
 
 COPY data-loader/src/ ./src/
 COPY data-loader/config/ ./config/
+COPY database/seed/ /app/database/seed/
 
 CMD ["node", "src/index.js", "load"]
