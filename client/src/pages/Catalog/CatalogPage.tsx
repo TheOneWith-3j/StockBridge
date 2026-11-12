@@ -10,6 +10,7 @@ export function CatalogPage() {
     error,
     services,
     totalCount,
+    filteredCount,
     isBackup,
   } = useCatalogController();
 
@@ -20,12 +21,28 @@ export function CatalogPage() {
         <h1>Find the right analysis service.</h1>
         <p className={styles.lede}>Discover independent stock tools dynamically provisioned through the StockBridge registry.</p>
         <label className={styles.searchLabel} htmlFor="service-search">Search services</label>
-        <input 
-          id="service-search" 
-          value={query} 
-          onChange={(event) => setQuery(event.target.value)} 
-          placeholder="Try “historical”, “roi”, or “trend”" 
-        />
+        <div className={styles.searchWrapper}>
+          <input 
+            id="service-search" 
+            className={styles.searchInput}
+            value={query} 
+            onChange={(event) => setQuery(event.target.value)} 
+            placeholder="Try “historical”, “roi”, or “trend”" 
+            autoComplete="off"
+            spellCheck="false"
+          />
+          {query.trim().length > 0 && (
+            <button
+              type="button"
+              className={styles.clearButton}
+              onClick={() => setQuery("")}
+              aria-label="Clear search"
+              title="Clear search"
+            >
+              ✕
+            </button>
+          )}
+        </div>
       </header>
 
       <section className={styles.results} aria-live="polite">
@@ -41,7 +58,11 @@ export function CatalogPage() {
         {!isLoading && !error && (
           <>
             <div className={styles.status}>
-              <span>{totalCount} active service{totalCount === 1 ? "" : "s"} provisioned</span>
+              <span>
+                {query.trim() 
+                  ? `Showing ${filteredCount} of ${totalCount} active service${totalCount === 1 ? "" : "s"}` 
+                  : `${totalCount} active service${totalCount === 1 ? "" : "s"} provisioned`}
+              </span>
               <span className={`${styles.registryBadge} ${isBackup ? styles.registryBackup : styles.registryPrimary}`}>
                 <span className={`${styles.dot} ${isBackup ? styles.dotBackup : styles.dotPrimary}`} />
                 {isBackup ? "Failover: Backup Registry" : "Primary Registry"}
@@ -49,7 +70,12 @@ export function CatalogPage() {
             </div>
 
             {services.length === 0 ? (
-              <p className={styles.message}>No services match that search.</p>
+              <div className={styles.message}>
+                <p><strong>No services match “{query}”.</strong></p>
+                <p style={{ fontSize: "0.9rem", color: "#64748b" }}>
+                  Try searching by ticker, capability, name, or service id (e.g. "s1", "roi", "lookup", "prices").
+                </p>
+              </div>
             ) : (
               <div className={styles.grid}>
                 {services.map((service) => (
