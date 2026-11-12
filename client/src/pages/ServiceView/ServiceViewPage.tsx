@@ -7,6 +7,26 @@ const DEFAULT_TICKERS = [
   "NVDA", "META", "JNJ", "JPM", "V"
 ];
 
+const MONTH_NAMES = [
+  "Jan", "Feb", "Mar", "Apr", "May", "Jun", 
+  "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"
+];
+
+function formatDate(dateInput: string): string {
+  if (!dateInput) return "";
+  const clean = dateInput.includes("T") ? dateInput.split("T")[0] : dateInput;
+  const parts = clean.split("-");
+  if (parts.length === 3) {
+    const year = parts[0];
+    const monthIdx = parseInt(parts[1], 10) - 1;
+    const day = parseInt(parts[2], 10);
+    if (monthIdx >= 0 && monthIdx < 12) {
+      return `${MONTH_NAMES[monthIdx]} ${day}, ${year}`;
+    }
+  }
+  return clean;
+}
+
 export function ServiceViewPage() {
   const {
     serviceId,
@@ -150,8 +170,8 @@ export function ServiceViewPage() {
               </div>
 
               <div className={styles.summaryBox}>
-                Purchased on <strong>{s2Result.priceSummary.buyDate}</strong> at <strong>${s2Result.priceSummary.buyPrice.toFixed(2)}</strong> ({s2Result.priceSummary.sharesBought} shares) → 
-                Liquidated on <strong>{s2Result.priceSummary.sellDate}</strong> at <strong>${s2Result.priceSummary.sellPrice.toFixed(2)}</strong>.
+                Purchased on <strong>{formatDate(s2Result.priceSummary.buyDate)}</strong> at <strong>${s2Result.priceSummary.buyPrice.toFixed(2)}</strong> ({s2Result.priceSummary.sharesBought} shares) → 
+                Liquidated on <strong>{formatDate(s2Result.priceSummary.sellDate)}</strong> at <strong>${s2Result.priceSummary.sellPrice.toFixed(2)}</strong>.
               </div>
             </section>
           )}
@@ -183,7 +203,7 @@ export function ServiceViewPage() {
                   <tbody>
                     {s1Result.prices.map((p) => (
                       <tr key={p.trade_date}>
-                        <td>{p.trade_date}</td>
+                        <td>{formatDate(p.trade_date)}</td>
                         <td>${Number(p.open_price).toFixed(2)}</td>
                         <td>${Number(p.high_price).toFixed(2)}</td>
                         <td>${Number(p.low_price).toFixed(2)}</td>
