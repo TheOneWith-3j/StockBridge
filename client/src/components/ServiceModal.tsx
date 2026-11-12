@@ -42,16 +42,22 @@ export function ServiceModal({ service, onClose }: ServiceModalProps) {
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<S1Response | null>(null);
 
+  const isHistoricalService = service.serviceId === "historical-lookup" || service.serviceId === "s1-historical-lookup" || service.url.includes("5001");
+
   async function handleRun() {
     setLoading(true);
     setError(null);
     setResult(null);
 
     try {
-      const url = new URL("/api/historical", service.url);
-      url.searchParams.set("ticker", ticker);
-      url.searchParams.set("startDate", startDate);
-      url.searchParams.set("endDate", endDate);
+      const endpoint = isHistoricalService ? "/api/historical" : "/api/roi";
+      const url = new URL(endpoint, service.url);
+      
+      if (isHistoricalService) {
+        url.searchParams.set("ticker", ticker);
+        url.searchParams.set("startDate", startDate);
+        url.searchParams.set("endDate", endDate);
+      }
 
       const res = await fetch(url.toString());
       const data = await res.json();
