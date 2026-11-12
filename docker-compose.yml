@@ -106,6 +106,37 @@ services:
       timeout: 3s
       retries: 10
 
+  s2-roi:
+    build:
+      context: .
+      dockerfile: services/s2-roi/Dockerfile
+    environment:
+      PORT: 5002
+      SERVICE_URL: ${S2_PUBLIC_URL:-http://localhost:5002}
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: stockbridge_db
+      DB_USER_RO: stock_reader
+      DB_PASSWORD_RO: reader_secure_pass_2026
+      PRIMARY_REGISTRY_URL: http://registry-primary:4001
+      BACKUP_REGISTRY_URL: http://registry-backup:4002
+    ports:
+      - "5002:5002"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      registry-primary:
+        condition: service_healthy
+      registry-backup:
+        condition: service_healthy
+      data-loader:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5002/health').then(r => { if (!r.ok) process.exit(1) }).catch(() => process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
   client:
     build:
       context: ./client
