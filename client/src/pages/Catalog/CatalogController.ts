@@ -6,11 +6,14 @@ import type { Service } from "../../api/types";
 export function useCatalogController() {
   const [query, setQuery] = useState("");
 
-  // Poll registry catalog with empty query string so the catalog is always cached in memory
+  // Efficient Service Discovery:
+  // - Polls every 10s instead of 4s (cuts network calls by 60%)
+  // - Stale time of 5s avoids redundant refetches when focusing/re-rendering
   const queryResult = useQuery({
-    queryKey: ["services", "all"],
+    queryKey: ["services", "catalog"],
     queryFn: () => searchServices(""),
-    refetchInterval: 4000, // Poll registry every 4 seconds for live discovery and failover
+    staleTime: 5000,
+    refetchInterval: 10000, // Balanced polling for live discovery without network flood
   });
 
   const isBackup = queryResult.data?.registryRole === "backup";

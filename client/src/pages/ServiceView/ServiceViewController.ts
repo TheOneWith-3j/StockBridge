@@ -56,9 +56,12 @@ export interface S2Response {
 export function useServiceViewController() {
   const { serviceId } = useParams<{ serviceId: string }>();
 
+  // Read from cached catalog (no refetching while user is doing analysis on detail page)
   const { data: registryData } = useQuery({
-    queryKey: ["services", ""],
+    queryKey: ["services", "catalog"],
     queryFn: () => searchServices(""),
+    staleTime: 30000,
+    refetchOnWindowFocus: false,
   });
 
   const service: Service | undefined = registryData?.services.find(
