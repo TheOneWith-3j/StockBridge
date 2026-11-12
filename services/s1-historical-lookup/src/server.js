@@ -1,15 +1,11 @@
 import express from 'express';
-import { registerService } from '@stockbridge/service-client';
+import { createServiceClient } from '@stockbridge/service-client';
 import historicalRoutes from './routes/historicalRoutes.js';
 
 const PORT = parseInt(process.env.PORT || '5001', 10);
 const SERVICE_ID = 's1-historical-lookup';
 const SERVICE_NAME = 'Historical Stock Lookup';
 const SERVICE_DESCRIPTION = 'Query daily OHLCV historical time-series data for S&P 500 equities.';
-const SERVICE_TAGS = ['historical', 'prices', 'ohlcv', 'stocks'];
-
-const PRIMARY_REGISTRY_URL = process.env.PRIMARY_REGISTRY_URL || 'http://localhost:4001';
-const BACKUP_REGISTRY_URL = process.env.BACKUP_REGISTRY_URL || 'http://localhost:4002';
 const PUBLIC_SERVICE_URL = process.env.SERVICE_URL || `http://localhost:${PORT}`;
 
 const app = express();
@@ -29,36 +25,30 @@ app.use((req, res, next) => {
 // Mount Routes
 app.use(historicalRoutes);
 
-let registryHandle = null;
+const client = createServiceClient({
+  serviceId: SERVICE_ID,
+  name: SERVICE_NAME,
+  description: SERVICE_DESCRIPTION,
+  url: PUBLIC_SERVICE_URL,
+  endpoints: [
+    { path: '/health', method: 'GET', description: 'Service health check' },
+    { path: '/api/historical', method: 'GET', description: 'Historical stock price lookup' },
+  ],
+  version: '1.0.0',
+});
 
 const server = app.listen(PORT, async () => {
   console.log(`[S1] ${SERVICE_NAME} running on port ${PORT}`);
-
-  try {
-    registryHandle = await registerService({
-      serviceId: SERVICE_ID,
-      name: SERVICE_NAME,
-      description: SERVICE_DESCRIPTION,
-      url: PUBLIC_SERVICE_URL,
-      tags: SERVICE_TAGS,
-      version: '1.0.0',
-      registryUrls: [PRIMARY_REGISTRY_URL, BACKUP_REGISTRY_URL],
-      heartbeatIntervalMs: 5000,
-    });
-    console.log('[S1] Successfully registered with service registry');
-  } catch (err) {
-    console.error('[S1] Initial registry registration failed:', err.message);
-  }
+  await client.start();
 });
 
 function gracefulShutdown(signal) {
   console.log(`[S1] Received ${signal}. Starting graceful shutdown...`);
-  if (registryHandle && typeof registryHandle.stop === 'function') {
-    registryHandle.stop();
-  }
-  server.close(() => {
-    console.log('[S1] HTTP server closed');
-    process.exit(0);
+  client.deregister().finally(() => {
+    server.close(() => {
+      console.log('[S1] HTTP server closed');
+      process.exit(0);
+    });
   });
   setTimeout(() => {
     console.error('[S1] Forced shutdown after timeout');
