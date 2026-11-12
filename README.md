@@ -27,9 +27,10 @@ The current implementation includes:
 - PostgreSQL schema with separate loader-writer and service-reader roles.
 - Seed/API data loader with run tracking and validation.
 - S1 historical stock lookup service.
+- S2 stock ROI calculator service.
 
-S2-S7 are still planned course services; they are represented in the
-architecture documents but are not currently implemented.
+S3-S7 remain planned course services; the current PR2 scope implements S1 and
+S2.
 
 ## Local development
 
@@ -38,7 +39,7 @@ Docker Desktop (or a running Podman machine) is required for the full Compose
 stack.
 
 The project command runner makes the common workflows available from a
-terminal or VS Code:
+terminal:
 
 ```bash
 npm run platform -- up
@@ -48,6 +49,14 @@ npm run platform -- logs
 npm run platform -- db
 npm run platform -- down
 ```
+
+The local Compose configuration does not require a root `.env` file. Docker
+Compose passes the database credentials and service settings declared directly
+in [`docker-compose.yml`](docker-compose.yml), while the `${S1_PUBLIC_URL}`
+and `${S2_PUBLIC_URL}` values use localhost defaults when no `.env` file
+exists. The Node services also have defaults in their configuration modules.
+The checked-in [`.env.example`](.env.example) is a template for native runs;
+it is not loaded automatically and does not provide secrets by itself.
 
 Use `npm run platform -- dev` for Docker development with Vite HMR. Open
 `http://localhost:5173`; source changes under `client/src` update the browser
@@ -95,6 +104,10 @@ From a host database client, use host `localhost`, port `5432`, database
 `postgres_admin_password_2026`. Containers also use `postgres:5432`
 internally.
 
+If port 5432 is already in use locally, map PostgreSQL to another host port
+while keeping the container port at `5432`, and set `DB_PORT` to that host
+port when running host-side verification scripts.
+
 Run the client checks with:
 
 ```bash
@@ -111,6 +124,9 @@ npm run docker:up
 This starts PostgreSQL, both registries, the seed loader, S1, and the client.
 The loader is a one-shot container; subsequent `docker compose up` runs reuse
 the database volume and rerun the seed command.
+
+The IBM Cloud deployment plan for the current two-service scope is documented
+in [`docs/ibm-cloud-deployment.md`](docs/ibm-cloud-deployment.md).
 
 If `docker compose` reports that Docker is unavailable, install/start Docker
 Desktop or start a Podman machine before running this command. The native
