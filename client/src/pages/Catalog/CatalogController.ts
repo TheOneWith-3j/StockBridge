@@ -14,13 +14,18 @@ export function useCatalogController() {
 
   const isBackup = queryResult.data?.registryRole === "backup";
 
+  const rawServices = queryResult.data?.services ?? [];
+  const sortedServices = [...rawServices].sort((a, b) => {
+    return a.serviceId.localeCompare(b.serviceId, undefined, { numeric: true, sensitivity: 'base' });
+  });
+
   return {
     query,
     setQuery,
     isLoading: queryResult.isLoading,
     error: queryResult.error,
-    services: queryResult.data?.services ?? [],
-    totalCount: queryResult.data?.services.length ?? 0,
+    services: sortedServices,
+    totalCount: sortedServices.length,
     isBackup,
   };
 }
