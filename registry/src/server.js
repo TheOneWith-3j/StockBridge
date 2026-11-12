@@ -51,7 +51,10 @@ const peerSync = {
 const app = express();
 app.use(cors());
 app.use(express.json());
-app.use('/api', createRouter({ role: ROLE, peerSync }));
+
+const router = createRouter({ role: ROLE, peerSync });
+app.use('/api', router);
+app.use('/', router);
 
 store.startSweep();
 peerSync.startHealthLoop();
