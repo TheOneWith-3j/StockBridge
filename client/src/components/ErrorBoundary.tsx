@@ -1,47 +1,66 @@
-import { Component, type ErrorInfo, type ReactNode } from "react";
-import styles from "./ErrorBoundary.module.css";
+import { useState, useEffect, type ReactNode } from "react";
+import styles from "../styles/ErrorBoundary.module.css";
 
-interface Props {
+interface ErrorBoundaryProps {
   children: ReactNode;
+  fallback?: (error: Error, reset: () => void) => ReactNode;
 }
 
-interface State {
-  error: Error | null;
-}
+export function ErrorBoundary({ children, fallback }: ErrorBoundaryProps) {
+  const [errorState, setErrorState] = useState<Error | null>(null);
 
-export class ErrorBoundary extends Component<Props, State> {
-  state: State = { error: null };
+  useEffect(() => {
+    function handleWindowError(event: ErrorEvent) {
+      console.error("ErrorBoundary caught window error:", event.error);
+      setErrorState(event.error instanceof Error ? event.error : new Error(event.message));
+    }
 
-  static getDerivedStateFromError(error: Error): State {
-    return { error };
-  }
+    function handleRejection(event: PromiseRejectionEvent) {
+      console.error("ErrorBoundary caught unhandled rejection:", event.reason);
+      const err = event.reason instanceof Error 
+        ? event.reason 
+        : new Error(String(event.reason || "Unhandled asynchronous error"));
+      setErrorState(err);
+    }
 
-  componentDidCatch(error: Error, errorInfo: ErrorInfo) {
-    console.error("StockBridge GUI failed to render.", error, errorInfo);
-  }
+    window.addEventListener("error", handleWindowError);
+    window.addEventListener("unhandledrejection", handleRejection);
 
-  handleReload = () => {
+    return () => {
+      window.removeEventListener("error", handleWindowError);
+      window.removeEventListener("unhandledrejection", handleRejection);
+    };
+  }, []);
+
+  function handleReset() {
+    setErrorState(null);
     window.location.reload();
-  };
+  }
 
-  render() {
-    if (!this.state.error) {
-      return this.props.children;
+  if (errorState) {
+    if (fallback) {
+      return <>{fallback(errorState, handleReset)}</>;
     }
 
     return (
-      <main className={styles.page} role="alert">
+      <main className={styles.boundary} role="alert">
         <div className={styles.card}>
-          <p className={styles.eyebrow}>STOCKBRIDGE</p>
-          <h1>Something went wrong.</h1>
-          <p>The application could not render this page. Reload to try again.</p>
-          <button type="button" onClick={this.handleReload}>Reload application</button>
-          <details>
-            <summary>Technical details</summary>
-            <pre>{this.state.error.message}</pre>
-          </details>
+          <p className={styles.eyebrow}>CRITICAL APPLICATION ERROR</p>
+          <h1>Something unexpected happened.</h1>
+          <p className={styles.message}>
+            {errorState.message || "An unexpected application error occurred."}
+          </p>
+          <button
+            type="button"
+            className={styles.reload}
+            onClick={handleReset}
+          >
+            Reload application
+          </button>
         </div>
       </main>
     );
   }
+
+  return <>{children}</>;
 }
