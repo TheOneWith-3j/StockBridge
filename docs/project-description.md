@@ -113,7 +113,9 @@ configuration, a render error boundary, tests, and a Vite production build.
 The primary and backup registries, PostgreSQL schema, data loader, shared
 database/service clients, and S1 historical lookup service are implemented.
 S1 registers with both registries and reads historical data through the
-read-only database role. S2-S7 remain planned services.
+read-only database role. S2 ROI calculation is also implemented. S3-S7 remain
+planned services; PR2 currently focuses on stabilizing and demonstrating S1
+and S2.
 
 The free Vercel Hobby project is configured for the client. The intended
 promotion path is:
@@ -127,8 +129,9 @@ and for pushes to `prod`. It does not create Vercel deployment activity for
 pull requests targeting `develop`. A new Vercel version is deployed only after
 the tested change has been merged into `prod`.
 
-The remaining backend work is to implement the required minimum of five stock
-services and to finalize the measurable performance and availability tests.
+The remaining backend work is to implement additional services only if
+required by the course rubric and to finalize the measurable performance and
+availability tests.
 
 ## 6. Decisions still required
 
