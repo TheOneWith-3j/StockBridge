@@ -131,9 +131,7 @@ the tested change has been merged into `prod`.
 
 The remaining backend work is to implement additional services only if
 required by the course rubric and to finalize the measurable performance and
-availability tests. The IBM Cloud deployment plan for the current two-service
-scope is documented in
-[`docs/ibm-cloud-deployment.md`](ibm-cloud-deployment.md).
+availability tests.
 
 ## 6. Decisions still required
 

@@ -125,9 +125,6 @@ This starts PostgreSQL, both registries, the seed loader, S1, and the client.
 The loader is a one-shot container; subsequent `docker compose up` runs reuse
 the database volume and rerun the seed command.
 
-The IBM Cloud deployment plan for the current two-service scope is documented
-in [`docs/ibm-cloud-deployment.md`](docs/ibm-cloud-deployment.md).
-
 If `docker compose` reports that Docker is unavailable, install/start Docker
 Desktop or start a Podman machine before running this command. The native
 commands above can still be used to inspect the client and registries without
