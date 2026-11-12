@@ -6,8 +6,8 @@
   "main": "src/server.js",
   "scripts": {
     "start": "node src/server.js",
-    "start:primary": "PORT=4001 NODE_ROLE=PRIMARY node src/server.js",
-    "start:backup": "PORT=4002 NODE_ROLE=BACKUP node src/server.js"
+    "start:primary": "node src/server.js",
+    "start:backup": "node --env-file-if-exists=.env.backup src/server.js"
   },
   "dependencies": {
     "cors": "^2.8.5",
