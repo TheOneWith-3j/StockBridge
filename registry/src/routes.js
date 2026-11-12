@@ -14,8 +14,9 @@ export function createRouter({ role, peerSync }) {
   });
 
   router.get('/services', (req, res) => {
+    const query = req.query.q;
     const includeUnhealthy = req.query.includeUnhealthy === 'true';
-    const services = store.list({ includeUnhealthy });
+    const services = query ? store.search(query) : store.list({ includeUnhealthy });
     res.json({ services, role });
   });
 

@@ -27,6 +27,6 @@ describe("service discovery", () => {
   it("shows discovered services", async () => {
     renderApp();
     expect(await screen.findByText("Moving Average")).toBeInTheDocument();
-    expect(screen.getByText("primary registry")).toBeInTheDocument();
+    expect(screen.getByText(/Primary Registry/i)).toBeInTheDocument();
   });
 });

@@ -27,11 +27,11 @@ export function createServiceClient({
     activeIndex = next;
   }
 
-  async function post(path, body) {
+  async function post(path, body, index = activeIndex) {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
     try {
-      const res = await fetch(`${activeRegistry()}${path}`, {
+      const res = await fetch(`${registries[index]}${path}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
@@ -43,21 +43,26 @@ export function createServiceClient({
     }
   }
 
-  async function register() {
-    for (let attempt = 0; attempt < registries.length; attempt++) {
-      try {
-        const res = await post('/api/register', {
-          serviceId, name, url, description, endpoints, version,
-        });
-        if (res.ok) {
-          console.log(`[${serviceId}] Registered with registry at ${activeRegistry()}`);
-          return;
-        }
-      } catch {
-        switchRegistry();
+  async function registerAt(index) {
+    try {
+      const res = await post('/api/register', {
+        serviceId, name, url, description, endpoints, version,
+      }, index);
+      if (res.ok) {
+        console.log(`[${serviceId}] Registered with registry at ${registries[index]}`);
+        return true;
       }
+      return false;
+    } catch {
+      return false;
     }
-    console.error(`[${serviceId}] Could not register with any registry — will retry on next heartbeat`);
+  }
+
+  async function register() {
+    const results = await Promise.all(registries.map((_registry, index) => registerAt(index)));
+    if (!results.some(Boolean)) {
+      console.error(`[${serviceId}] Could not register with any registry — will retry on next heartbeat`);
+    }
   }
 
   async function sendHeartbeat() {
@@ -73,6 +78,8 @@ export function createServiceClient({
       switchRegistry();
       await register();
     }
+
+    await register();
   }
 
   async function deregister() {

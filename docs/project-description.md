@@ -76,10 +76,11 @@ specifies seven candidate services:
                               +-----------+
 ```
 
-The registries are not replicas and do not synchronize with each other.
-Services register with both registries independently. This keeps the registry
-implementation simple while allowing the consumer to continue discovery when
-one registry is unavailable.
+The registries use in-memory soft state. Services register with both registries
+independently, and the backup periodically reconciles its catalog from the
+primary when both are available. This keeps the registry implementation simple
+while allowing the consumer to continue discovery when one registry is
+unavailable.
 
 Only the data loader has database write credentials. Analysis services use a
 read-only role and never call Alpha Vantage during a user request. Services do
@@ -105,9 +106,16 @@ they become acceptance tests.
 
 ## 5. Current status
 
-The consumer client is implemented against mock registry responses. It includes
+The consumer client supports both mock and live registry responses. It includes
 the discovery UI, mock scenarios, registry failover client, runtime
 configuration, a render error boundary, tests, and a Vite production build.
+
+The primary and backup registries, PostgreSQL schema, data loader, shared
+database/service clients, and S1 historical lookup service are implemented.
+S1 registers with both registries and reads historical data through the
+read-only database role. S2 ROI calculation is also implemented. S3-S7 remain
+planned services; PR2 currently focuses on stabilizing and demonstrating S1
+and S2.
 
 The free Vercel Hobby project is configured for the client. The intended
 promotion path is:
@@ -121,8 +129,9 @@ and for pushes to `prod`. It does not create Vercel deployment activity for
 pull requests targeting `develop`. A new Vercel version is deployed only after
 the tested change has been merged into `prod`.
 
-The remaining backend work is to implement the registry, data loader,
-PostgreSQL schema, and the required minimum of five stock services.
+The remaining backend work is to implement additional services only if
+required by the course rubric and to finalize the measurable performance and
+availability tests.
 
 ## 6. Decisions still required
 

@@ -2,12 +2,21 @@ import pg from 'pg';
 
 const { Pool } = pg;
 
+const ssl =
+  process.env.DB_SSL === 'true'
+    ? {
+        rejectUnauthorized: true,
+        ca: process.env.DB_CA_CERT || undefined,
+      }
+    : undefined;
+
 const pool = new Pool({
   host: process.env.DB_HOST ?? 'localhost',
   port: Number(process.env.DB_PORT ?? 5432),
   database: process.env.DB_NAME ?? 'stockbridge_db',
   user: process.env.DB_USER_RO ?? 'stock_reader',
   password: process.env.DB_PASSWORD_RO ?? 'reader_secure_pass_2026',
+  ssl,
   max: 10,
   idleTimeoutMillis: 30_000,
   connectionTimeoutMillis: 3_000,

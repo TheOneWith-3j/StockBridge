@@ -1,5 +1,6 @@
+import { Link } from "react-router-dom";
 import type { Service } from "../api/types";
-import styles from "./ServiceCard.module.css";
+import styles from "../styles/ServiceCard.module.css";
 
 export function ServiceCard({ service }: { service: Service }) {
   return (
@@ -12,7 +13,12 @@ export function ServiceCard({ service }: { service: Service }) {
           {service.tags?.map((tag) => <li key={tag}>{tag}</li>)}
         </ul>
       </div>
-      <a className={styles.link} href={service.url}>Open service <span aria-hidden="true">→</span></a>
+      <Link 
+        to={`/service/${encodeURIComponent(service.serviceId)}`} 
+        className={styles.link}
+      >
+        Open service <span aria-hidden="true">→</span>
+      </Link>
     </article>
   );
 }
