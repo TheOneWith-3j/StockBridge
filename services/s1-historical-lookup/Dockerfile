@@ -9,6 +9,7 @@ COPY packages/ ./packages/
 COPY services/s1-historical-lookup/package*.json ./services/s1-historical-lookup/
 WORKDIR /app/services/s1-historical-lookup
 RUN npm install --omit=dev
+RUN npm install --prefix /app --omit=dev pg
 
 # Copy service source code
 COPY services/s1-historical-lookup/src/ ./src/
