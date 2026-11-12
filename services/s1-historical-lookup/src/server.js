@@ -118,13 +118,17 @@ app.get('/api/historical', async (req, res) => {
       [cleanTicker, startDate, endDate]
     );
 
-    return res.json({
+    const payload = {
       company,
       requestedRange: { startDate, endDate },
       count: pricesResult.rowCount,
       queryDurationMs: pricesResult.durationMs,
+      cached: false,
       prices: pricesResult.rows,
-    });
+    };
+
+    setCache(cacheKey, payload);
+    return res.json(payload);
   } catch (err) {
     console.error('[S1] Failed to process historical price lookup:', err.message);
     return res.status(500).json({ error: 'Internal server error processing stock lookup' });
