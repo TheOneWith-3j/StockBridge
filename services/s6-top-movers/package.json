@@ -1,0 +1,17 @@
+{
+  "name": "@stockbridge/s6-top-movers",
+  "version": "1.0.0",
+  "description": "StockBridge Service S6 - Top Movers Search",
+  "main": "src/server.js",
+  "type": "module",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "@stockbridge/db-client": "*",
+    "@stockbridge/service-client": "*",
+    "express": "^4.19.2"
+  }
+}

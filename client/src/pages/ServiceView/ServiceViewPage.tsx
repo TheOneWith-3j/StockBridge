@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { useServiceViewController } from "./ServiceViewController";
+import type { Mover } from "./ServiceViewController";
 import styles from "../../styles/ServiceView.module.css";
 
 const DEFAULT_TICKERS = [
@@ -27,12 +28,53 @@ function formatDate(dateInput: string): string {
   return clean;
 }
 
+function MoversTable({ title, movers }: { title: string; movers: Mover[] }) {
+  return (
+    <div>
+      <h3 className={styles.sectionHeading}>{title}</h3>
+      {movers.length === 0 ? (
+        <p>None in this period.</p>
+      ) : (
+        <div className={styles.tableWrapper}>
+          <table className={styles.table}>
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Ticker</th>
+                <th>Company</th>
+                <th>Start Price</th>
+                <th>End Price</th>
+                <th>Change</th>
+              </tr>
+            </thead>
+            <tbody>
+              {movers.map((m) => (
+                <tr key={m.ticker}>
+                  <td>{m.rank}</td>
+                  <td><strong>{m.ticker}</strong></td>
+                  <td>{m.name}</td>
+                  <td>${m.startPrice.toFixed(2)}</td>
+                  <td>${m.endPrice.toFixed(2)}</td>
+                  <td style={{ color: m.percentChange >= 0 ? "#16a34a" : "#dc2626" }}>
+                    {m.percentChange >= 0 ? "+" : ""}{m.percentChange.toFixed(2)}%
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function ServiceViewPage() {
   const {
     serviceId,
     serviceName,
     serviceDesc,
     isRoi,
+    isTopMovers,
     ticker,
     setTicker,
     startDate,
@@ -41,10 +83,13 @@ export function ServiceViewPage() {
     setEndDate,
     investment,
     setInvestment,
+    limit,
+    setLimit,
     loading,
     error,
     s1Result,
     s2Result,
+    s6Result,
     executeAnalysis,
   } = useServiceViewController();
 
@@ -68,18 +113,20 @@ export function ServiceViewPage() {
           <h2 className={styles.sectionHeading}>Configure Analysis Parameters</h2>
 
           <div className={styles.formGrid}>
-            <div className={styles.field}>
-              <label htmlFor="ticker-select">Ticker Symbol</label>
-              <select 
-                id="ticker-select" 
-                value={ticker} 
-                onChange={(e) => setTicker(e.target.value)}
-              >
-                {DEFAULT_TICKERS.map((t) => (
-                  <option key={t} value={t}>{t}</option>
-                ))}
-              </select>
-            </div>
+            {!isTopMovers && (
+              <div className={styles.field}>
+                <label htmlFor="ticker-select">Ticker Symbol</label>
+                <select 
+                  id="ticker-select" 
+                  value={ticker} 
+                  onChange={(e) => setTicker(e.target.value)}
+                >
+                  {DEFAULT_TICKERS.map((t) => (
+                    <option key={t} value={t}>{t}</option>
+                  ))}
+                </select>
+              </div>
+            )}
 
             <div className={styles.field}>
               <label htmlFor="start-date">Start Date</label>
@@ -114,6 +161,21 @@ export function ServiceViewPage() {
                 />
               </div>
             )}
+
+            {isTopMovers && (
+              <div className={styles.field}>
+                <label htmlFor="movers-limit">Results per list (5-20)</label>
+                <input 
+                  id="movers-limit" 
+                  type="number" 
+                  value={limit} 
+                  onChange={(e) => setLimit(e.target.value)} 
+                  min="5"
+                  max="20"
+                  step="1"
+                />
+              </div>
+            )}
           </div>
 
           <button 
@@ -122,10 +184,39 @@ export function ServiceViewPage() {
             onClick={executeAnalysis} 
             disabled={loading}
           >
-            {loading ? "Computing Analytics..." : isRoi ? "Calculate ROI & Yield" : "Retrieve Stock Prices"}
+            {loading ? "Computing Analytics..." : isTopMovers ? "Find Top Movers" : isRoi ? "Calculate ROI & Yield" : "Retrieve Stock Prices"}
           </button>
 
           {error && <div className={styles.errorBox}>{error}</div>}
+
+          {/* S6 Top Movers Output */}
+          {s6Result && (
+            <section className={styles.resultsArea}>
+              <h2 className={styles.sectionHeading}>Top Movers</h2>
+
+              <div className={styles.metaBar}>
+                <span>Reported: <strong>{formatDate(s6Result.reportedRange.startDate)}</strong> to <strong>{formatDate(s6Result.reportedRange.endDate)}</strong></span>
+                <span>Stocks Compared: <strong>{s6Result.tickersCompared}</strong></span>
+                <span>Latency: <span className={styles.badge}>{s6Result.queryDurationMs} ms</span></span>
+                {s6Result.cached && <span className={styles.badge} style={{ background: "#def7ec", color: "#03543f" }}>Cached (RAM)</span>}
+              </div>
+
+              {(s6Result.reportedRange.startAdjusted || s6Result.reportedRange.endAdjusted) && (
+                <div className={styles.summaryBox}>
+                  The market was closed on a date you picked, so the closest earlier trading day was used.
+                </div>
+              )}
+
+              <MoversTable title="Biggest Gainers" movers={s6Result.gainers} />
+              <MoversTable title="Biggest Losers" movers={s6Result.losers} />
+
+              {s6Result.excluded.length > 0 && (
+                <div className={styles.summaryBox}>
+                  Left out (no price on one of the dates): {s6Result.excluded.join(", ")}
+                </div>
+              )}
+            </section>
+          )}
 
           {/* S2 ROI Output */}
           {s2Result && (
