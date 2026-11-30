@@ -5,7 +5,8 @@
   "description": "S1: Historical Stock Lookup Microservice",
   "main": "src/server.js",
   "scripts": {
-    "start": "node src/server.js"
+    "start": "node src/server.js",
+    "test": "node --test test/*.test.js"
   },
   "dependencies": {
     "@stockbridge/db-client": "file:../../packages/db-client",

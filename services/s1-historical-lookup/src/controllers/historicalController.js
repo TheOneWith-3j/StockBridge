@@ -5,6 +5,17 @@ const cache = new LRUCache(100, 5 * 60 * 1000);
 const ISO_DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 const TICKER_REGEX = /^[A-Z]{1,10}$/;
 
+function isValidCalendarDate(dateStr) {
+  if (!ISO_DATE_REGEX.test(dateStr)) return false;
+  const [y, m, d] = dateStr.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  return (
+    dt.getUTCFullYear() === y &&
+    dt.getUTCMonth() === m - 1 &&
+    dt.getUTCDate() === d
+  );
+}
+
 export async function getHistoricalPrices(req, res) {
   const { ticker, startDate, endDate } = req.query;
 
@@ -21,19 +32,22 @@ export async function getHistoricalPrices(req, res) {
     });
   }
 
-  if (!ISO_DATE_REGEX.test(String(startDate)) || !ISO_DATE_REGEX.test(String(endDate))) {
+  const cleanStart = String(startDate).trim();
+  const cleanEnd = String(endDate).trim();
+
+  if (!isValidCalendarDate(cleanStart) || !isValidCalendarDate(cleanEnd)) {
     return res.status(400).json({
-      error: 'Invalid date format. Expected YYYY-MM-DD.',
+      error: 'Invalid date format. Expected valid YYYY-MM-DD.',
     });
   }
 
-  if (startDate > endDate) {
+  if (cleanStart > cleanEnd) {
     return res.status(400).json({
       error: 'startDate cannot be after endDate.',
     });
   }
 
-  const cacheKey = `${cleanTicker}:${startDate}:${endDate}`;
+  const cacheKey = `${cleanTicker}:${cleanStart}:${cleanEnd}`;
   const cachedData = cache.get(cacheKey);
   if (cachedData) {
     return res.json({
