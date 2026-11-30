@@ -6,6 +6,17 @@ const ISO_DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 const TICKER_REGEX = /^[A-Z]{1,10}$/;
 const SERVICE_ID = 's2-roi-calculator';
 
+function isValidCalendarDate(dateStr) {
+  if (!ISO_DATE_REGEX.test(dateStr)) return false;
+  const [y, m, d] = dateStr.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  return (
+    dt.getUTCFullYear() === y &&
+    dt.getUTCMonth() === m - 1 &&
+    dt.getUTCDate() === d
+  );
+}
+
 export async function calculateROI(req, res) {
   const { ticker, startDate, endDate, investment } = req.query;
 
@@ -20,17 +31,27 @@ export async function calculateROI(req, res) {
     return res.status(400).json({ error: 'Invalid ticker symbol format' });
   }
 
-  if (!ISO_DATE_REGEX.test(String(startDate)) || !ISO_DATE_REGEX.test(String(endDate))) {
-    return res.status(400).json({ error: 'Invalid date format. Expected YYYY-MM-DD' });
+  const cleanStart = String(startDate).trim();
+  const cleanEnd = String(endDate).trim();
+
+  if (!isValidCalendarDate(cleanStart) || !isValidCalendarDate(cleanEnd)) {
+    return res.status(400).json({ error: 'Invalid date format. Expected valid YYYY-MM-DD' });
   }
 
-  if (startDate > endDate) {
+  if (cleanStart > cleanEnd) {
     return res.status(400).json({ error: 'startDate cannot be after endDate' });
   }
 
-  const initialAmount = investment ? Math.max(1, parseFloat(String(investment)) || 10000) : 10000;
+  let initialAmount = 10000;
+  if (investment !== undefined && String(investment).trim() !== '') {
+    const parsedInvestment = Number(String(investment).trim());
+    if (!Number.isFinite(parsedInvestment) || parsedInvestment <= 0) {
+      return res.status(400).json({ error: 'Initial investment must be a positive number' });
+    }
+    initialAmount = parsedInvestment;
+  }
 
-  const cacheKey = `${cleanTicker}:${startDate}:${endDate}:${initialAmount}`;
+  const cacheKey = `${cleanTicker}:${cleanStart}:${cleanEnd}:${initialAmount}`;
   const cachedData = cache.get(cacheKey);
   if (cachedData) {
     return res.json({
