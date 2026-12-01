@@ -74,9 +74,13 @@ export function ServiceViewPage() {
     serviceName,
     serviceDesc,
     isRoi,
+    isCompare,
     isTopMovers,
+    isMovingAvg,
     ticker,
     setTicker,
+    compareTickers,
+    setCompareTickers,
     startDate,
     setStartDate,
     endDate,
@@ -89,9 +93,28 @@ export function ServiceViewPage() {
     error,
     s1Result,
     s2Result,
+    s3Result,
     s6Result,
+    s7Result,
     executeAnalysis,
   } = useServiceViewController();
+
+  const selectedTickerSet = new Set(
+    compareTickers
+      .split(",")
+      .map((t) => t.trim().toUpperCase())
+      .filter(Boolean)
+  );
+
+  function toggleCompareTicker(sym: string) {
+    const next = new Set(selectedTickerSet);
+    if (next.has(sym)) {
+      next.delete(sym);
+    } else {
+      next.add(sym);
+    }
+    setCompareTickers(Array.from(next).join(","));
+  }
 
   return (
     <main className={styles.shell}>
@@ -113,7 +136,7 @@ export function ServiceViewPage() {
           <h2 className={styles.sectionHeading}>Configure Analysis Parameters</h2>
 
           <div className={styles.formGrid}>
-            {!isTopMovers && (
+            {!isTopMovers && !isCompare && (
               <div className={styles.field}>
                 <label htmlFor="ticker-select">Ticker Symbol</label>
                 <select 
@@ -125,6 +148,43 @@ export function ServiceViewPage() {
                     <option key={t} value={t}>{t}</option>
                   ))}
                 </select>
+              </div>
+            )}
+
+            {isCompare && (
+              <div className={styles.field} style={{ gridColumn: "1 / -1" }}>
+                <label htmlFor="compare-tickers">Companies to Compare (comma-separated, 2-10 tickers)</label>
+                <input
+                  id="compare-tickers"
+                  type="text"
+                  value={compareTickers}
+                  onChange={(e) => setCompareTickers(e.target.value)}
+                  placeholder="AAPL,MSFT,GOOGL"
+                />
+                <div style={{ display: "flex", flexWrap: "wrap", gap: "0.4rem", marginTop: "0.45rem" }}>
+                  {DEFAULT_TICKERS.map((t) => {
+                    const active = selectedTickerSet.has(t);
+                    return (
+                      <button
+                        key={t}
+                        type="button"
+                        onClick={() => toggleCompareTicker(t)}
+                        style={{
+                          padding: "0.25rem 0.6rem",
+                          fontSize: "0.8rem",
+                          borderRadius: "999px",
+                          border: active ? "1px solid #1d4ed8" : "1px solid #cbd5e1",
+                          background: active ? "#dbeafe" : "#f8fafc",
+                          color: active ? "#1e3a8a" : "#334155",
+                          fontWeight: active ? 600 : 400,
+                          cursor: "pointer",
+                        }}
+                      >
+                        {active ? `✓ ${t}` : `+ ${t}`}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             )}
 
@@ -184,10 +244,152 @@ export function ServiceViewPage() {
             onClick={executeAnalysis} 
             disabled={loading}
           >
-            {loading ? "Computing Analytics..." : isTopMovers ? "Find Top Movers" : isRoi ? "Calculate ROI & Yield" : "Retrieve Stock Prices"}
+            {loading ? "Computing Analytics..." : isMovingAvg ? "Compute Moving Averages" : isCompare ? "Compare Companies" : isTopMovers ? "Find Top Movers" : isRoi ? "Calculate ROI & Yield" : "Retrieve Stock Prices"}
           </button>
 
           {error && <div className={styles.errorBox}>{error}</div>}
+
+          {/* S7 Moving Average Output */}
+          {s7Result && (
+            <section className={styles.resultsArea}>
+              <h2 className={styles.sectionHeading}>Moving Average & Trend Analysis</h2>
+
+              <div className={styles.metaBar}>
+                <span><strong>{s7Result.company.name}</strong> ({s7Result.company.sector})</span>
+                <span>As Of: <strong>{formatDate(s7Result.asOfDate)}</strong></span>
+                <span>Latency: <span className={styles.badge}>{s7Result.queryDurationMs} ms</span></span>
+                {s7Result.cached && <span className={styles.badge} style={{ background: "#def7ec", color: "#03543f" }}>Cached (RAM)</span>}
+              </div>
+
+              <div className={styles.metricGrid}>
+                <div className={styles.metricCard}>
+                  <p className={styles.metricLabel}>Trend Signal</p>
+                  <p className={styles.metricValue} style={{ color: s7Result.trend.includes("Bullish") ? "#16a34a" : s7Result.trend.includes("Bearish") ? "#dc2626" : "#0284c7", fontSize: "1.1rem" }}>
+                    {s7Result.trend}
+                  </p>
+                </div>
+
+                <div className={styles.metricCard}>
+                  <p className={styles.metricLabel}>Latest Close</p>
+                  <p className={styles.metricValue} style={{ color: "#1e293b" }}>
+                    ${s7Result.latestClose.toFixed(2)}
+                  </p>
+                </div>
+
+                <div className={styles.metricCard}>
+                  <p className={styles.metricLabel}>20-Day SMA</p>
+                  <p className={styles.metricValue} style={{ color: "#0284c7" }}>
+                    {s7Result.sma20 !== null ? `$${s7Result.sma20.toFixed(2)}` : "N/A (<20d)"}
+                  </p>
+                </div>
+
+                <div className={styles.metricCard}>
+                  <p className={styles.metricLabel}>50-Day SMA</p>
+                  <p className={styles.metricValue} style={{ color: "#7c3aed" }}>
+                    {s7Result.sma50 !== null ? `$${s7Result.sma50.toFixed(2)}` : "N/A (<50d)"}
+                  </p>
+                </div>
+              </div>
+
+              <div className={styles.tableWrapper}>
+                <table className={styles.table}>
+                  <thead>
+                    <tr>
+                      <th>Date</th>
+                      <th>Close Price</th>
+                      <th>20-Day SMA</th>
+                      <th>50-Day SMA</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {s7Result.series.map((pt) => (
+                      <tr key={pt.trade_date}>
+                        <td>{formatDate(pt.trade_date)}</td>
+                        <td>${pt.close.toFixed(2)}</td>
+                        <td>{pt.sma20 !== null ? `$${pt.sma20.toFixed(2)}` : "—"}</td>
+                        <td>{pt.sma50 !== null ? `$${pt.sma50.toFixed(2)}` : "—"}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          )}
+
+          {/* S3 Company Comparison Output */}
+          {s3Result && (
+            <section className={styles.resultsArea}>
+              <h2 className={styles.sectionHeading}>Company Performance Comparison</h2>
+
+              <div className={styles.metaBar}>
+                <span>Window: <strong>{formatDate(s3Result.requestedRange.startDate)}</strong> to <strong>{formatDate(s3Result.requestedRange.endDate)}</strong></span>
+                <span>Companies Compared: <strong>{s3Result.count}</strong></span>
+                <span>Latency: <span className={styles.badge}>{s3Result.queryDurationMs} ms</span></span>
+                {s3Result.cached && <span className={styles.badge} style={{ background: "#def7ec", color: "#03543f" }}>Cached (RAM)</span>}
+              </div>
+
+              <div className={styles.metricGrid}>
+                <div className={styles.metricCard}>
+                  <p className={styles.metricLabel}>Best Performer</p>
+                  <p className={styles.metricValue} style={{ color: "#16a34a" }}>
+                    {s3Result.bestPerformer.ticker} ({s3Result.bestPerformer.percentChange >= 0 ? "+" : ""}{s3Result.bestPerformer.percentChange}%)
+                  </p>
+                </div>
+
+                <div className={styles.metricCard}>
+                  <p className={styles.metricLabel}>Worst Performer</p>
+                  <p className={styles.metricValue} style={{ color: s3Result.worstPerformer.percentChange >= 0 ? "#16a34a" : "#dc2626" }}>
+                    {s3Result.worstPerformer.ticker} ({s3Result.worstPerformer.percentChange >= 0 ? "+" : ""}{s3Result.worstPerformer.percentChange}%)
+                  </p>
+                </div>
+              </div>
+
+              <div className={styles.tableWrapper}>
+                <table className={styles.table}>
+                  <thead>
+                    <tr>
+                      <th>#</th>
+                      <th>Ticker</th>
+                      <th>Company</th>
+                      <th>Sector</th>
+                      <th>Start Price</th>
+                      <th>End Price</th>
+                      <th>Return %</th>
+                      <th>Period Low</th>
+                      <th>Period High</th>
+                      <th>Avg Close</th>
+                      <th>Days</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {s3Result.comparisons.map((c) => (
+                      <tr key={c.ticker}>
+                        <td>{c.rank}</td>
+                        <td><strong>{c.ticker}</strong></td>
+                        <td>{c.name}</td>
+                        <td>{c.sector}</td>
+                        <td>${c.startPrice.toFixed(2)}</td>
+                        <td>${c.endPrice.toFixed(2)}</td>
+                        <td style={{ color: c.percentChange >= 0 ? "#16a34a" : "#dc2626", fontWeight: 600 }}>
+                          {c.percentChange >= 0 ? "+" : ""}{c.percentChange.toFixed(2)}%
+                        </td>
+                        <td>${c.periodLow.toFixed(2)}</td>
+                        <td>${c.periodHigh.toFixed(2)}</td>
+                        <td>${c.avgClose.toFixed(2)}</td>
+                        <td>{c.tradingDays}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              {s3Result.excluded.length > 0 && (
+                <div className={styles.summaryBox}>
+                  Excluded: {s3Result.excluded.map((e) => `${e.ticker} (${e.reason})`).join(", ")}
+                </div>
+              )}
+            </section>
+          )}
 
           {/* S6 Top Movers Output */}
           {s6Result && (
