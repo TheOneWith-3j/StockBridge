@@ -1,0 +1,17 @@
+{
+  "name": "@stockbridge/s7-moving-average",
+  "version": "1.0.0",
+  "description": "StockBridge Service S7 - 20-Day & 50-Day Moving Average and Trend Analyzer",
+  "main": "src/server.js",
+  "type": "module",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "@stockbridge/db-client": "*",
+    "@stockbridge/service-client": "*",
+    "express": "^4.19.2"
+  }
+}
