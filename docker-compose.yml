@@ -169,6 +169,70 @@ services:
       timeout: 3s
       retries: 10
 
+  s4-price-alert:
+    build:
+      context: .
+      dockerfile: services/s4-price-alert/Dockerfile
+    restart: unless-stopped
+    environment:
+      PORT: 5004
+      SERVICE_URL: ${S4_PUBLIC_URL:-http://localhost:5004}
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: stockbridge_db
+      DB_USER_RO: stock_reader
+      DB_PASSWORD_RO: reader_secure_pass_2026
+      PRIMARY_REGISTRY_URL: http://registry-primary:4001
+      BACKUP_REGISTRY_URL: http://registry-backup:4002
+    ports:
+      - "5004:5004"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      registry-primary:
+        condition: service_healthy
+      registry-backup:
+        condition: service_healthy
+      data-loader:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5004/health').then(r => { if (!r.ok) process.exit(1) }).catch(() => process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  s5-portfolio-performance:
+    build:
+      context: .
+      dockerfile: services/s5-portfolio-performance/Dockerfile
+    restart: unless-stopped
+    environment:
+      PORT: 5005
+      SERVICE_URL: ${S5_PUBLIC_URL:-http://localhost:5005}
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: stockbridge_db
+      DB_USER_RO: stock_reader
+      DB_PASSWORD_RO: reader_secure_pass_2026
+      PRIMARY_REGISTRY_URL: http://registry-primary:4001
+      BACKUP_REGISTRY_URL: http://registry-backup:4002
+    ports:
+      - "5005:5005"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      registry-primary:
+        condition: service_healthy
+      registry-backup:
+        condition: service_healthy
+      data-loader:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5005/health').then(r => { if (!r.ok) process.exit(1) }).catch(() => process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
   s6-top-movers:
     build:
       context: .

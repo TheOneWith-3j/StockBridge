@@ -75,18 +75,26 @@ export function ServiceViewPage() {
     serviceDesc,
     isRoi,
     isCompare,
+    isPriceAlert,
+    isPortfolio,
     isTopMovers,
     isMovingAvg,
     ticker,
     setTicker,
     compareTickers,
     setCompareTickers,
+    holdingsInput,
+    setHoldingsInput,
     startDate,
     setStartDate,
     endDate,
     setEndDate,
     investment,
     setInvestment,
+    targetPrice,
+    setTargetPrice,
+    alertCondition,
+    setAlertCondition,
     limit,
     setLimit,
     loading,
@@ -94,6 +102,8 @@ export function ServiceViewPage() {
     s1Result,
     s2Result,
     s3Result,
+    s4Result,
+    s5Result,
     s6Result,
     s7Result,
     executeAnalysis,
@@ -136,7 +146,7 @@ export function ServiceViewPage() {
           <h2 className={styles.sectionHeading}>Configure Analysis Parameters</h2>
 
           <div className={styles.formGrid}>
-            {!isTopMovers && !isCompare && (
+            {!isTopMovers && !isCompare && !isPortfolio && (
               <div className={styles.field}>
                 <label htmlFor="ticker-select">Ticker Symbol</label>
                 <select 
@@ -148,6 +158,19 @@ export function ServiceViewPage() {
                     <option key={t} value={t}>{t}</option>
                   ))}
                 </select>
+              </div>
+            )}
+
+            {isPortfolio && (
+              <div className={styles.field} style={{ gridColumn: "1 / -1" }}>
+                <label htmlFor="portfolio-holdings">Portfolio Holdings (TICKER:WEIGHT, comma-separated)</label>
+                <input
+                  id="portfolio-holdings"
+                  type="text"
+                  value={holdingsInput}
+                  onChange={(e) => setHoldingsInput(e.target.value)}
+                  placeholder="AAPL:40,MSFT:35,GOOGL:25"
+                />
               </div>
             )}
 
@@ -208,7 +231,7 @@ export function ServiceViewPage() {
               />
             </div>
 
-            {isRoi && (
+            {(isRoi || isPortfolio) && (
               <div className={styles.field}>
                 <label htmlFor="investment-amount">Initial Investment ($)</label>
                 <input 
@@ -220,6 +243,33 @@ export function ServiceViewPage() {
                   step="100"
                 />
               </div>
+            )}
+
+            {isPriceAlert && (
+              <>
+                <div className={styles.field}>
+                  <label htmlFor="target-price">Target Price ($)</label>
+                  <input
+                    id="target-price"
+                    type="number"
+                    value={targetPrice}
+                    onChange={(e) => setTargetPrice(e.target.value)}
+                    min="0.01"
+                    step="1"
+                  />
+                </div>
+                <div className={styles.field}>
+                  <label htmlFor="alert-condition">Trigger Condition</label>
+                  <select
+                    id="alert-condition"
+                    value={alertCondition}
+                    onChange={(e) => setAlertCondition(e.target.value as "above" | "below")}
+                  >
+                    <option value="above">Price Reached or Above (≥)</option>
+                    <option value="below">Price Reached or Below (≤)</option>
+                  </select>
+                </div>
+              </>
             )}
 
             {isTopMovers && (
@@ -244,10 +294,172 @@ export function ServiceViewPage() {
             onClick={executeAnalysis} 
             disabled={loading}
           >
-            {loading ? "Computing Analytics..." : isMovingAvg ? "Compute Moving Averages" : isCompare ? "Compare Companies" : isTopMovers ? "Find Top Movers" : isRoi ? "Calculate ROI & Yield" : "Retrieve Stock Prices"}
+            {loading ? "Computing Analytics..." : isPortfolio ? "Evaluate Portfolio" : isPriceAlert ? "Check Price Alerts" : isMovingAvg ? "Compute Moving Averages" : isCompare ? "Compare Companies" : isTopMovers ? "Find Top Movers" : isRoi ? "Calculate ROI & Yield" : "Retrieve Stock Prices"}
           </button>
 
           {error && <div className={styles.errorBox}>{error}</div>}
+
+          {/* S5 Portfolio Performance Output */}
+          {s5Result && (
+            <section className={styles.resultsArea}>
+              <h2 className={styles.sectionHeading}>Portfolio Performance Summary</h2>
+
+              <div className={styles.metaBar}>
+                <span>Holdings: <strong>{s5Result.summary.holdingsCount}</strong></span>
+                <span>Period: <strong>{s5Result.summary.holdingDays} calendar days</strong></span>
+                <span>Latency: <span className={styles.badge}>{s5Result.queryDurationMs} ms</span></span>
+                {s5Result.cached && <span className={styles.badge} style={{ background: "#def7ec", color: "#03543f" }}>Cached (RAM)</span>}
+              </div>
+
+              <div className={styles.metricGrid}>
+                <div className={styles.metricCard}>
+                  <p className={styles.metricLabel}>Portfolio Return</p>
+                  <p className={styles.metricValue} style={{ color: s5Result.summary.totalReturnPct >= 0 ? "#16a34a" : "#dc2626" }}>
+                    {s5Result.summary.totalReturnPct >= 0 ? "+" : ""}{s5Result.summary.totalReturnPct}%
+                  </p>
+                </div>
+
+                <div className={styles.metricCard}>
+                  <p className={styles.metricLabel}>Net Profit / Loss</p>
+                  <p className={styles.metricValue} style={{ color: s5Result.summary.netProfit >= 0 ? "#16a34a" : "#dc2626" }}>
+                    {s5Result.summary.netProfit >= 0 ? "+" : ""}${s5Result.summary.netProfit.toLocaleString()}
+                  </p>
+                </div>
+
+                <div className={styles.metricCard}>
+                  <p className={styles.metricLabel}>Final Value</p>
+                  <p className={styles.metricValue} style={{ color: "#1e293b" }}>
+                    ${s5Result.summary.finalValue.toLocaleString()}
+                  </p>
+                </div>
+
+                <div className={styles.metricCard}>
+                  <p className={styles.metricLabel}>Annualized Yield</p>
+                  <p className={styles.metricValue} style={{ color: "#0284c7" }}>
+                    {s5Result.summary.annualizedReturnPct}% / yr
+                  </p>
+                </div>
+              </div>
+
+              <div className={styles.tableWrapper}>
+                <table className={styles.table}>
+                  <thead>
+                    <tr>
+                      <th>Ticker</th>
+                      <th>Company</th>
+                      <th>Weight</th>
+                      <th>Allocated</th>
+                      <th>Shares</th>
+                      <th>Buy</th>
+                      <th>Sell</th>
+                      <th>Final Value</th>
+                      <th>Return %</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {s5Result.breakdown.map((b) => (
+                      <tr key={b.ticker}>
+                        <td><strong>{b.ticker}</strong></td>
+                        <td>{b.name}</td>
+                        <td>{b.weightPct}%</td>
+                        <td>${b.allocatedAmount.toLocaleString()}</td>
+                        <td>{b.shares.toFixed(2)}</td>
+                        <td>${b.buyPrice.toFixed(2)}</td>
+                        <td>${b.sellPrice.toFixed(2)}</td>
+                        <td>${b.finalValue.toLocaleString()}</td>
+                        <td style={{ color: b.returnPct >= 0 ? "#16a34a" : "#dc2626", fontWeight: 600 }}>
+                          {b.returnPct >= 0 ? "+" : ""}{b.returnPct.toFixed(2)}%
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              {s5Result.excluded.length > 0 && (
+                <div className={styles.summaryBox}>
+                  Excluded: {s5Result.excluded.map((e) => `${e.ticker} (${e.reason})`).join(", ")}
+                </div>
+              )}
+            </section>
+          )}
+
+          {/* S4 Stock Price Alert Output */}
+          {s4Result && (
+            <section className={styles.resultsArea}>
+              <h2 className={styles.sectionHeading}>Historical Price Target Evaluation</h2>
+
+              <div className={styles.metaBar}>
+                <span><strong>{s4Result.company.name}</strong> ({s4Result.company.sector})</span>
+                <span>Evaluated: <strong>{s4Result.tradingDaysEvaluated} trading days</strong></span>
+                <span>Latency: <span className={styles.badge}>{s4Result.queryDurationMs} ms</span></span>
+                {s4Result.cached && <span className={styles.badge} style={{ background: "#def7ec", color: "#03543f" }}>Cached (RAM)</span>}
+              </div>
+
+              <div className={styles.metricGrid}>
+                <div className={styles.metricCard}>
+                  <p className={styles.metricLabel}>Alert Status</p>
+                  <p className={styles.metricValue} style={{ color: s4Result.triggered ? "#16a34a" : "#64748b" }}>
+                    {s4Result.triggered ? `Triggered (${s4Result.hitCount}x)` : "Not Reached"}
+                  </p>
+                </div>
+
+                <div className={styles.metricCard}>
+                  <p className={styles.metricLabel}>First Triggered</p>
+                  <p className={styles.metricValue} style={{ color: "#1e293b", fontSize: "1.1rem" }}>
+                    {s4Result.firstTriggeredDate ? formatDate(s4Result.firstTriggeredDate) : "—"}
+                  </p>
+                </div>
+
+                <div className={styles.metricCard}>
+                  <p className={styles.metricLabel}>Period High</p>
+                  <p className={styles.metricValue} style={{ color: "#0284c7" }}>
+                    {s4Result.periodHigh !== null ? `$${s4Result.periodHigh.toFixed(2)}` : "—"}
+                  </p>
+                </div>
+
+                <div className={styles.metricCard}>
+                  <p className={styles.metricLabel}>Period Low</p>
+                  <p className={styles.metricValue} style={{ color: "#7c3aed" }}>
+                    {s4Result.periodLow !== null ? `$${s4Result.periodLow.toFixed(2)}` : "—"}
+                  </p>
+                </div>
+              </div>
+
+              {s4Result.hits.length > 0 ? (
+                <div className={styles.tableWrapper}>
+                  <table className={styles.table}>
+                    <thead>
+                      <tr>
+                        <th>Date</th>
+                        <th>Matched ({s4Result.alertConfig.condition === "above" ? "High" : "Low"})</th>
+                        <th>Open</th>
+                        <th>High</th>
+                        <th>Low</th>
+                        <th>Close</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {s4Result.hits.map((h) => (
+                        <tr key={h.trade_date}>
+                          <td>{formatDate(h.trade_date)}</td>
+                          <td><strong>${h.matchedPrice.toFixed(2)}</strong></td>
+                          <td>${h.open_price.toFixed(2)}</td>
+                          <td>${h.high_price.toFixed(2)}</td>
+                          <td>${h.low_price.toFixed(2)}</td>
+                          <td>${h.close_price.toFixed(2)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <div className={styles.summaryBox}>
+                  {s4Result.company.ticker} never traded {s4Result.alertConfig.condition} ${s4Result.alertConfig.targetPrice.toFixed(2)} between {formatDate(s4Result.alertConfig.startDate)} and {formatDate(s4Result.alertConfig.endDate)}.
+                </div>
+              )}
+            </section>
+          )}
 
           {/* S7 Moving Average Output */}
           {s7Result && (
