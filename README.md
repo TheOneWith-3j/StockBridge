@@ -202,7 +202,9 @@ loader job. The controls remain disabled unless `VERCEL_ENV` is `production`
 and the Vercel production environment has `STOCKBRIDGE_OPERATOR_TOKEN` (at
 least 32 characters),
 `IBMCLOUD_API_KEY`, `CODE_ENGINE_REGION`, `CODE_ENGINE_PROJECT_ID`, and
-`CODE_ENGINE_LOADER_JOB_NAME` configured. The IBM IAM key and operator token
+`CODE_ENGINE_LOADER_JOB_NAME` configured. Live loads are disabled unless
+`LOADER_LIVE_ENABLED=true`; the server enforces this flag for both availability
+and job creation. The IBM IAM key and operator token
 are read only by the server-side Vercel function in `client/api`; neither is
 embedded in the browser bundle. Configure the Code Engine job with its
 database credentials and Alpha Vantage key as Code Engine secrets.

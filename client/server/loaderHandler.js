@@ -19,6 +19,7 @@ function getConfiguration(env) {
 
   return {
     configured,
+    liveAvailable: configured && env.LOADER_LIVE_ENABLED === "true",
     operatorToken,
     apiKey: env.IBMCLOUD_API_KEY,
     region: env.CODE_ENGINE_REGION,
@@ -134,6 +135,8 @@ export async function handleLoaderRequest(req, res, {
   if (method === "GET" && !new URL(req.url ?? "/", `https://${req.headers.host ?? "localhost"}`).searchParams.has("name")) {
     return send(res, 200, {
       configured: config.configured,
+      seedAvailable: config.configured,
+      liveAvailable: config.liveAvailable,
       operatorAuthorizationRequired: true,
       tickers: TICKERS,
     });
@@ -163,6 +166,11 @@ export async function handleLoaderRequest(req, res, {
       }
       if (!body || typeof body !== "object" || !ACTIONS.has(body.action)) {
         return send(res, 400, { error: "Choose either the seed or load action." });
+      }
+      if (body.action === "load" && !config.liveAvailable) {
+        return send(res, 503, {
+          error: "Live Alpha Vantage loading is not enabled for this deployment.",
+        });
       }
       if (
         (body.forceRefresh !== undefined &&

@@ -9,6 +9,7 @@ const configuredEnv = {
   CODE_ENGINE_REGION: "ca-tor",
   CODE_ENGINE_PROJECT_ID: "project-id",
   CODE_ENGINE_LOADER_JOB_NAME: "stockbridge-data-loader",
+  LOADER_LIVE_ENABLED: "true",
 };
 
 function createResponse() {
@@ -56,6 +57,8 @@ describe("production loader job API", () => {
     await handleLoaderRequest(createRequest("GET"), res, { env: {}, fetchImpl: vi.fn() });
     expect(res.payload).toEqual({
       configured: false,
+      seedAvailable: false,
+      liveAvailable: false,
       operatorAuthorizationRequired: true,
       tickers: TICKERS,
     });
@@ -69,9 +72,38 @@ describe("production loader job API", () => {
     });
     expect(res.payload).toEqual({
       configured: false,
+      seedAvailable: false,
+      liveAvailable: false,
       operatorAuthorizationRequired: true,
       tickers: TICKERS,
     });
+  });
+
+  it("reports and enforces the production live-loader kill switch", async () => {
+    const disabledEnv = { ...configuredEnv, LOADER_LIVE_ENABLED: "false" };
+    const availability = createResponse();
+    await handleLoaderRequest(createRequest("GET"), availability, {
+      env: disabledEnv,
+      fetchImpl: vi.fn(),
+    });
+    expect(availability.payload).toMatchObject({
+      configured: true,
+      seedAvailable: true,
+      liveAvailable: false,
+    });
+
+    const fetchImpl = vi.fn();
+    const response = createResponse();
+    await handleLoaderRequest(
+      createRequest("POST", {
+        body: { action: "load", tickers: ["AAPL"] },
+        token: configuredEnv.STOCKBRIDGE_OPERATOR_TOKEN,
+      }),
+      response,
+      { env: disabledEnv, fetchImpl },
+    );
+    expect(response.statusCode).toBe(503);
+    expect(fetchImpl).not.toHaveBeenCalled();
   });
 
   it("requires a same-origin operator token before launching a job", async () => {
