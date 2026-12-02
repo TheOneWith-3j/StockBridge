@@ -111,11 +111,20 @@ the discovery UI, mock scenarios, registry failover client, runtime
 configuration, a render error boundary, tests, and a Vite production build.
 
 The primary and backup registries, PostgreSQL schema, data loader, shared
-database/service clients, and S1 historical lookup service are implemented.
-S1 registers with both registries and reads historical data through the
-read-only database role. S2 ROI calculation is also implemented. S3-S7 remain
-planned services; PR2 currently focuses on stabilizing and demonstrating S1
-and S2.
+database/service clients, and S1-S7 analysis services are implemented in the
+repository and local Compose stack. Analysis services register with both
+registries and read historical data through the read-only database role.
+Services S1-S7 do not call one another. The client includes an
+architecture-first overview, live service discovery status, a safe simulated
+registry failover walkthrough, and a compact summary generated from the
+checked-in seed CSV.
+
+The IBM Cloud deployment currently includes the earlier backend scope; S3-S7
+cloud deployment is pending. The client UI labels this distinction explicitly.
+Optional production loader controls start the existing Code Engine one-shot job
+only when server-side operator authorization and job configuration are
+available. They distinguish API-free CSV seeding from an explicitly confirmed
+Alpha Vantage load.
 
 The free Vercel Hobby project is configured for the client. The intended
 promotion path is:
@@ -129,9 +138,8 @@ and for pushes to `prod`. It does not create Vercel deployment activity for
 pull requests targeting `develop`. A new Vercel version is deployed only after
 the tested change has been merged into `prod`.
 
-The remaining backend work is to implement additional services only if
-required by the course rubric and to finalize the measurable performance and
-availability tests.
+Remaining work is to deploy and verify S3-S7 on IBM Cloud and to finalize
+measurable performance and availability tests.
 
 ## 6. Decisions still required
 

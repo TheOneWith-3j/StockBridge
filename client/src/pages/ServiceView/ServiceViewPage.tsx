@@ -129,7 +129,7 @@ export function ServiceViewPage() {
   return (
     <main className={styles.shell}>
       <header className={styles.header}>
-        <Link to="/" className={styles.backLink}>
+        <Link to="/services" className={styles.backLink}>
           ← Back to Service Catalog
         </Link>
         <div className={styles.titleRow}>

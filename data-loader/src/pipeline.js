@@ -38,6 +38,7 @@ export async function runLoad({
   fetchImpl = fetch,
   sleep = defaultSleep,
   now = new Date(),
+  forceRefresh = false,
 }) {
   if (!(await store.acquireRunLock(client))) {
     log.error('run_locked', { message: 'Another loader run is in progress' });
@@ -55,7 +56,9 @@ export async function runLoad({
 
   try {
     await store.upsertCompanies(client, config.tickers);
-    const alreadyLoaded = await store.recentlyLoadedTickers(client, config.skipIfLoadedWithinHours);
+    const alreadyLoaded = forceRefresh
+      ? new Set()
+      : await store.recentlyLoadedTickers(client, config.skipIfLoadedWithinHours);
 
     for (const { ticker } of config.tickers) {
       if (alreadyLoaded.has(ticker)) {

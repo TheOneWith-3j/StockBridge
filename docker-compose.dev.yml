@@ -3,9 +3,11 @@ services:
     build:
       context: ./client
       dockerfile: Dockerfile.dev
+    environment:
+      LOADER_CONTROL_URL: http://loader-control:5008
     volumes:
       - ./client/src:/app/src
       - ./client/index.html:/app/index.html:ro
       - ./client/vite.config.ts:/app/vite.config.ts:ro
     ports: !override
-      - "5173:5173"
+      - "127.0.0.1:5173:5173"

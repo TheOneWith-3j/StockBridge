@@ -4,6 +4,6 @@ export function getConfig() {
   const config = window.__CONFIG__;
   return {
     apiMode: config?.apiMode ?? "live",
-    registryUrls: config?.registryUrls?.length ? config.registryUrls : fallbackUrls
+    registryUrls: config?.registryUrls?.length ? config.registryUrls : fallbackUrls,
   };
 }

@@ -23,6 +23,15 @@ Settings come from the `.env` file in the repo root (copy `.env.example`). You n
 | `npm run test:db` | Tests against the local Docker database |
 
 If you just need data locally, run `npm run seed`.
+To seed or load only selected symbols, pass a comma-separated list after `--`,
+for example `npm run seed -- AAPL,MSFT` or `npm run load -- AAPL,MSFT`.
+Without a list, the loader uses every ticker in `config/tickers.json`.
+The architecture UI offers the same full-list, first-N, and individual ticker
+selection for both CSV seeding and live refresh.
+Live loads skip tickers successfully fetched in the previous 12 hours by
+default. Pass `--force` to make a deliberate refresh ignore that skip, for
+example `npm run load -- AAPL --force`; this still consumes Alpha Vantage
+requests and remains subject to the daily quota.
 
 ## How a load works
 

@@ -35,7 +35,10 @@ export async function seedFromCsv({ client, config, file, log, store, now = new 
   }
 
   const byTicker = parseCsv(readFileSync(file, 'utf8'));
-  const known = new Set(config.tickers.map((c) => c.ticker));
+  const known = new Set(
+    (config.availableTickers ?? config.tickers).map((c) => c.ticker),
+  );
+  const selected = new Set(config.tickers.map((c) => c.ticker));
   const runId = await store.startRun(client, 'seed_csv');
   const totals = { apiCalls: 0, inserted: 0, updated: 0, rejected: 0 };
   let problems = 0;
@@ -49,6 +52,7 @@ export async function seedFromCsv({ client, config, file, log, store, now = new 
         log.warn('ticker_skipped', { ticker, reason: 'not in tickers.json' });
         continue;
       }
+      if (!selected.has(ticker)) continue;
       const stored = await storeTicker({ client, store, runId, ticker, rows, now, log });
       totals.inserted += stored.inserted;
       totals.updated += stored.updated;

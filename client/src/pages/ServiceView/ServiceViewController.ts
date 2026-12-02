@@ -212,7 +212,7 @@ export function useServiceViewController() {
   const { serviceId } = useParams<{ serviceId: string }>();
 
   const { data: registryData } = useQuery({
-    queryKey: ["services", ""],
+    queryKey: ["services", "all"],
     queryFn: () => searchServices(""),
   });
 

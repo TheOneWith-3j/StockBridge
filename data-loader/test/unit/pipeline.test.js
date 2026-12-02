@@ -36,8 +36,8 @@ function fakeFetch(bodies) {
   return { fetchImpl, calls };
 }
 
-function run(store, config, fetchImpl) {
-  return runLoad({ client: {}, config, log: silentLog, store, fetchImpl, sleep: noSleep, now: NOW });
+function run(store, config, fetchImpl, options = {}) {
+  return runLoad({ client: {}, config, log: silentLog, store, fetchImpl, sleep: noSleep, now: NOW, ...options });
 }
 
 test('happy path: all tickers stored, run recorded as success', async () => {
@@ -141,6 +141,18 @@ test('tickers loaded by a recent run are skipped without an API call', async () 
   assert.equal(result.status, 'success');
   assert.deepEqual(calls, ['BBB']);
   assert.equal(store.state.items.find((i) => i.ticker === 'AAA').status, 'skipped');
+});
+
+test('force refresh loads a ticker despite a recent successful run', async () => {
+  const store = createFakeStore({ recentlyLoaded: ['AAA'] });
+  const { fetchImpl, calls } = fakeFetch({ AAA: dailyBody('AAA', GOOD_DAYS) });
+
+  const result = await run(store, makeConfig(['AAA']), fetchImpl, { forceRefresh: true });
+
+  assert.equal(result.status, 'success');
+  assert.equal(result.apiCalls, 1);
+  assert.deepEqual(calls, ['AAA']);
+  assert.equal(store.state.items.find((i) => i.ticker === 'AAA').status, 'success');
 });
 
 test('three failures in a row stop the run to protect the daily quota', async () => {
