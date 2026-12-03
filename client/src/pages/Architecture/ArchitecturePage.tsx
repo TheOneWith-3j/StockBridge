@@ -72,7 +72,7 @@ export function ArchitecturePage() {
           <Link className={styles.activeNav} to="/" aria-current="page">Architecture</Link>
           <Link to="/services">Service catalog</Link>
         </nav>
-        <span className={styles.environment}>S3–S7 · IBM ROLLOUT PENDING</span>
+        <span className={styles.environment}>IBM CLOUD · CODE ENGINE</span>
       </header>
 
       <section className={styles.hero}>
@@ -146,7 +146,7 @@ export function ArchitecturePage() {
             <div className={styles.serviceNode}>
               <div className={styles.serviceNodeHeading}>
                 <span className={styles.nodeTag}>ANALYSIS SERVICES</span>
-                <span className={styles.deploymentTag}>S3–S7 IBM deployment pending</span>
+                <span className={styles.deploymentTag}>Each one deployed on its own</span>
               </div>
               <div className={styles.servicePills}>
                 {["S1 · History", "S2 · ROI", "S3 · Compare", "S4 · Alerts", "S5 · Portfolio", "S6 · Movers", "S7 · Average"].map((item) => (
@@ -267,7 +267,7 @@ export function ArchitecturePage() {
             <span><strong>25/day</strong> default API request budget</span>
             <span><strong>15s</strong> default between provider calls</span>
           </div>
-          <p className={styles.pendingNote}>Live loader actions require server-side operator authorization and an explicitly configured Code Engine job. No provider request runs automatically.</p>
+          <p className={styles.pendingNote}>In the cloud the loader runs as a Code Engine job once a day after the market closes. Starting it from this page needs operator authorization.</p>
         </article>
         <LoaderControls />
       </section>
