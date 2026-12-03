@@ -28,9 +28,13 @@ The current implementation includes:
 - Seed/API data loader with run tracking and validation.
 - S1 historical stock lookup service.
 - S2 stock ROI calculator service.
+- S3-S7 independent analysis services integrated into the local Compose stack.
+- Architecture-first client overview with discovery/failover walkthrough and
+  the data-ingestion and database access paths.
 
-S3-S7 remain planned course services; the current PR2 scope implements S1 and
-S2.
+S1-S7 are implemented in the repository and local Compose stack. IBM Cloud
+deployment of S3-S7 remains pending; the architecture view distinguishes local
+integration from cloud deployment status.
 
 ## Local development
 
@@ -44,6 +48,8 @@ terminal:
 ```bash
 npm run platform -- up
 npm run platform -- dev
+npm run platform -- --prod
+npm run platform -- --dev
 npm run platform -- status
 npm run platform -- logs
 npm run platform -- db
@@ -58,10 +64,14 @@ exists. The Node services also have defaults in their configuration modules.
 The checked-in [`.env.example`](.env.example) is a template for native runs;
 it is not loaded automatically and does not provide secrets by itself.
 
-Use `npm run platform -- dev` for Docker development with Vite HMR. Open
-`http://localhost:5173`; source changes under `client/src` update the browser
-without rebuilding the image. Use `npm run platform -- up` for the production
-Nginx client image.
+Use `npm run platform -- --dev` for Docker development with Vite HMR, or
+`npm run platform -- --prod` to serve the built production client locally.
+Both run the complete local stack. Open `http://localhost:5173`; source changes
+under `client/src` update the dev browser without rebuilding the image.
+Both modes use the same backend services, database, and loader controls; only
+the client runtime changes between Vite and the production image. The Docker
+dev client proxies loader controls to `loader-control:5008`; native Vite runs
+use `127.0.0.1:5008` by default.
 
 ```bash
 npm install
@@ -99,14 +109,32 @@ To inspect the Compose database:
 docker compose exec postgres psql -U postgres -d stockbridge_db
 ```
 
-From a host database client, use host `localhost`, port `5432`, database
+From a host database client, use host `localhost`, port `5433`, database
 `stockbridge_db`, user `postgres`, and password
 `postgres_admin_password_2026`. Containers also use `postgres:5432`
 internally.
 
-If port 5432 is already in use locally, map PostgreSQL to another host port
-while keeping the container port at `5432`, and set `DB_PORT` to that host
-port when running host-side verification scripts.
+The loader-control API runs in the local Compose stack and is bound to
+`127.0.0.1:5008`. It runs the CSV seed locally without an Alpha Vantage key.
+Live refresh is enabled only when `ALPHA_VANTAGE_API_KEY` is present in the
+repository `.env`; the key is passed to the server-side loader and never to
+the browser.
+
+For IBM Code Engine, deploy the same loader-control image as a service with
+`LOADER_CONTROL_MODE=code-engine`. Configure `IBMCLOUD_API_KEY`,
+`CODE_ENGINE_REGION`, `CODE_ENGINE_PROJECT_ID`,
+`CODE_ENGINE_LOADER_JOB_NAME`, and a 32-character-or-longer
+`STOCKBRIDGE_OPERATOR_TOKEN` as service secrets/settings. Configure
+`ALPHA_VANTAGE_API_KEY` as a secret on the loader job and set
+`LOADER_LIVE_ENABLED=true` on the control service only when that job secret is
+present. The IBM identity should have only the permissions needed to create
+and read Code Engine job runs. The client proxies `/api/loader/run` to this
+service; secrets are never delivered to the browser.
+
+The UI selects an ingestion operation, not a separate active database: CSV
+seed rows and Alpha Vantage results are written to the same PostgreSQL dataset.
+Selecting an operation does not run it; an explicit action and confirmation
+are required.
 
 Run the client checks with:
 
@@ -166,6 +194,37 @@ The deployment workflow requires these GitHub Actions secrets:
 
 The Vercel project uses `client` as its root directory, `npm run build` as its
 build command, and `dist` as its output directory.
+
+### Production data-loader controls
+
+The client includes optional controls for the existing one-shot Code Engine
+loader job. The controls remain disabled unless `VERCEL_ENV` is `production`
+and the Vercel production environment has `STOCKBRIDGE_OPERATOR_TOKEN` (at
+least 32 characters),
+`IBMCLOUD_API_KEY`, `CODE_ENGINE_REGION`, `CODE_ENGINE_PROJECT_ID`, and
+`CODE_ENGINE_LOADER_JOB_NAME` configured. Live loads are disabled unless
+`LOADER_LIVE_ENABLED=true`; the server enforces this flag for both availability
+and job creation. The IBM IAM key and operator token
+are read only by the server-side Vercel function in `client/api`; neither is
+embedded in the browser bundle. Configure the Code Engine job with its
+database credentials and Alpha Vantage key as Code Engine secrets.
+
+The API starts only the configured loader job, with a single instance, no job
+retries, and an allowlisted `seed` or `load` command. The UI lets an operator
+run against the full ticker list, the first N configured tickers, or a manual
+selection; it applies the selection to either operation. The UI requires an
+operator access code and a separate confirmation for each action. CSV seeding
+does not call Alpha Vantage. A live load uses the selected tickers and the
+loader's existing database lock, recent-load skip, pacing, quota, and
+validation behavior. The optional “Refresh even if recently loaded” control
+bypasses the 12-hour skip for that run; provider quotas still apply. Status
+refresh is manual; no background polling is used.
+The IBM IAM identity should have only the Code Engine permissions needed to
+create and read job runs. Do not configure production trigger credentials in
+preview environments or treat an unshared URL as access control.
+
+If these settings or the deployed job are absent, the UI leaves the controls
+disabled and surfaces the unavailable/configuration state.
 
 ## Scope and limitations
 

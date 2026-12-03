@@ -8,7 +8,7 @@ services:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres_admin_password_2026
     ports:
-      - "5432:5432"
+      - "5433:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./database/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
@@ -74,6 +74,34 @@ services:
       postgres:
         condition: service_healthy
     restart: "no"
+
+  loader-control:
+    build:
+      context: .
+      dockerfile: data-loader/Dockerfile
+    command: ["node", "src/control-server.js"]
+    environment:
+      PORT: 5008
+      LOADER_CONTROL_MODE: local
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: stockbridge_db
+      DB_USER_RW: stock_writer
+      DB_PASSWORD_RW: writer_secure_pass_2026
+      ALPHA_VANTAGE_API_KEY: ${ALPHA_VANTAGE_API_KEY:-}
+      AV_REQUEST_DELAY_MS: ${AV_REQUEST_DELAY_MS:-15000}
+      AV_DAILY_REQUEST_LIMIT: ${AV_DAILY_REQUEST_LIMIT:-25}
+      LOG_LEVEL: info
+    ports:
+      - "127.0.0.1:5008:5008"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5008/api/loader/run').then(r => { if (!r.ok) process.exit(1) }).catch(() => process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
 
   s1-historical-lookup:
     build:
@@ -305,11 +333,13 @@ services:
       API_MODE: live
       REGISTRY_URLS: http://localhost:4001,http://localhost:4002
     ports:
-      - "5173:80"
+      - "127.0.0.1:5173:80"
     depends_on:
       registry-primary:
         condition: service_healthy
       registry-backup:
+        condition: service_healthy
+      loader-control:
         condition: service_healthy
 
 volumes:

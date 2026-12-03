@@ -14,8 +14,22 @@ async function main() {
   }
 
   let config;
+  let forceRefresh = false;
   try {
-    config = loadConfig({ requireApiKey: command === 'load' });
+    const runArguments = process.argv.slice(3);
+    forceRefresh = runArguments.includes('--force');
+    if (forceRefresh && command !== 'load') {
+      throw new Error('--force can only be used with the load command');
+    }
+    const tickerArguments = runArguments.filter((argument) => argument !== '--force');
+    if (tickerArguments.length > 1) {
+      throw new Error('Provide at most one comma-separated ticker argument');
+    }
+    const selectedTickers = tickerArguments[0]?.split(',');
+    config = loadConfig({
+      requireApiKey: command === 'load',
+      selectedTickers,
+    });
   } catch (err) {
     console.error(`Configuration error: ${err.message}`);
     return 1;
@@ -32,7 +46,7 @@ async function main() {
 
   try {
     if (command === 'load') {
-      const result = await runLoad({ client, config, log, store });
+      const result = await runLoad({ client, config, log, store, forceRefresh });
       if (result.status !== 'failed' && (result.inserted > 0 || result.updated > 0)) {
         try {
           await exportCsv({ client, file: config.seedFile, log, store });

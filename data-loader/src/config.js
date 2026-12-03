@@ -36,7 +36,25 @@ export function loadTickers(path = resolve(LOADER_ROOT, 'config', 'tickers.json'
   return list;
 }
 
-export function loadConfig({ requireApiKey = true } = {}) {
+export function selectTickers(availableTickers, requestedTickers) {
+  if (requestedTickers === undefined) return availableTickers;
+  if (!Array.isArray(requestedTickers) || requestedTickers.length === 0) {
+    throw new Error('Select at least one configured ticker');
+  }
+
+  const bySymbol = new Map(availableTickers.map((item) => [item.ticker, item]));
+  const seen = new Set();
+  for (const ticker of requestedTickers) {
+    if (typeof ticker !== 'string' || !bySymbol.has(ticker)) {
+      throw new Error(`Unknown ticker "${ticker}"`);
+    }
+    if (seen.has(ticker)) throw new Error(`Duplicate ticker "${ticker}"`);
+    seen.add(ticker);
+  }
+  return availableTickers.filter(({ ticker }) => seen.has(ticker));
+}
+
+export function loadConfig({ requireApiKey = true, selectedTickers } = {}) {
   loadDotEnv();
 
   const missing = ['DB_USER_RW', 'DB_PASSWORD_RW'].filter((k) => !process.env[k]);
@@ -45,7 +63,8 @@ export function loadConfig({ requireApiKey = true } = {}) {
     throw new Error(`Missing required environment variables: ${missing.join(', ')} (see .env.example)`);
   }
 
-  const tickers = loadTickers();
+  const availableTickers = loadTickers();
+  const tickers = selectTickers(availableTickers, selectedTickers);
   const dailyLimit = intFromEnv('AV_DAILY_REQUEST_LIMIT', 25);
   if (tickers.length > dailyLimit) {
     throw new Error(`${tickers.length} tickers exceed the daily request limit of ${dailyLimit}`);
@@ -60,6 +79,7 @@ export function loadConfig({ requireApiKey = true } = {}) {
     skipIfLoadedWithinHours: intFromEnv('SKIP_IF_LOADED_WITHIN_HOURS', 12),
     logLevel: process.env.LOG_LEVEL ?? 'info',
     seedFile: resolve(REPO_ROOT, 'database', 'seed', 'daily_stock_prices.csv'),
+    availableTickers,
     tickers,
     db: {
       host: process.env.DB_HOST ?? 'localhost',

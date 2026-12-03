@@ -1,6 +1,7 @@
 import { useCatalogController } from "./CatalogController";
 import { ServiceCard } from "../../components/ServiceCard";
 import styles from "../../styles/Catalog.module.css";
+import { Link } from "react-router-dom";
 
 export function CatalogPage() {
   const {
@@ -17,6 +18,7 @@ export function CatalogPage() {
   return (
     <main className={styles.shell}>
       <header className={styles.header}>
+        <Link className={styles.overviewLink} to="/" aria-label="Back to architecture overview">← Architecture overview</Link>
         <p className={styles.eyebrow}>STOCK DATA PLATFORM</p>
         <h1>Find the right analysis service.</h1>
         <p className={styles.lede}>Discover independent stock tools dynamically provisioned through the StockBridge registry.</p>

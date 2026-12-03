@@ -4,6 +4,7 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
+    "predev": "node scripts/generate-config.mjs",
     "dev": "vite",
     "build": "node scripts/generate-config.mjs && tsc -b && vite build",
     "test": "vitest run",

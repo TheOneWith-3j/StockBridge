@@ -1,8 +1,8 @@
-.shell { min-height: 100vh; background: #f5f7fa; color: #102a43; }
+.shell { min-height: 100vh; background: #f5f8f6; color: #173a40; }
 
 .header {
   padding: 2.5rem max(1.5rem, calc((100% - 1120px) / 2)) 2rem;
-  background: #102a43;
+  background: #102b32;
   color: #fff;
 }
 
@@ -10,7 +10,7 @@
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
-  color: #7dd3fc;
+  color: #73d5b9;
   font-size: 0.9rem;
   font-weight: 700;
   text-decoration: none;
@@ -19,7 +19,7 @@
 }
 
 .backLink:hover {
-  color: #bae6fd;
+  color: #c5f3e5;
   text-decoration: underline;
 }
 
@@ -41,7 +41,7 @@
   display: inline-block;
   padding: 0.35rem 0.75rem;
   background: rgba(255, 255, 255, 0.12);
-  color: #e2e8f0;
+  color: #eaf5f0;
   border-radius: 6px;
   font-size: 0.85rem;
   font-family: monospace;
@@ -52,7 +52,7 @@
 .lede {
   max-width: 680px;
   margin: 0.75rem 0 0;
-  color: #cbd5e1;
+  color: #c4d6d1;
   font-size: 1.05rem;
   line-height: 1.5;
 }
@@ -65,7 +65,7 @@
 
 .cardPanel {
   background: #ffffff;
-  border: 1px solid #e2e8f0;
+  border: 1px solid #dce8e2;
   border-radius: 12px;
   padding: 2rem;
   box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
@@ -75,8 +75,8 @@
   margin: 0 0 1.25rem;
   font-size: 1.2rem;
   font-weight: 700;
-  color: #1e293b;
-  border-bottom: 2px solid #f1f5f9;
+  color: #173a40;
+  border-bottom: 2px solid #e8efeb;
   padding-bottom: 0.75rem;
 }
 
@@ -95,7 +95,7 @@
 .field label {
   font-size: 0.88rem;
   font-weight: 700;
-  color: #334155;
+  color: #52716a;
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
@@ -104,23 +104,23 @@
 .field select {
   width: 100%;
   padding: 0.75rem 1rem;
-  border: 1px solid #cbd5e1;
+  border: 1px solid #c9ddd3;
   border-radius: 8px;
   font-size: 1rem;
   background: #fff;
-  color: #1e293b;
+  color: #173a40;
   box-sizing: border-box;
 }
 
 .field input:focus,
 .field select:focus {
   outline: none;
-  border-color: #0284c7;
-  box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.15);
+  border-color: #14876c;
+  box-shadow: 0 0 0 3px rgb(20 135 108 / 15%);
 }
 
 .runButton {
-  background: #0284c7;
+  background: #14876c;
   color: #fff;
   border: none;
   border-radius: 8px;
@@ -132,7 +132,7 @@
 }
 
 .runButton:hover {
-  background: #0369a1;
+  background: #0c6d55;
 }
 
 .runButton:disabled {
@@ -143,16 +143,16 @@
 .errorBox {
   margin-top: 1.5rem;
   padding: 1rem 1.25rem;
-  background: #fef2f2;
-  border-left: 4px solid #ef4444;
-  color: #991b1b;
+  background: #fff4f1;
+  border-left: 4px solid #cb5656;
+  color: #873f37;
   border-radius: 0 8px 8px 0;
   font-size: 0.95rem;
 }
 
 .resultsArea {
   margin-top: 2rem;
-  border-top: 1px solid #e2e8f0;
+  border-top: 1px solid #dce8e2;
   padding-top: 2rem;
 }
 
@@ -163,16 +163,16 @@
   align-items: center;
   margin-bottom: 1.5rem;
   font-size: 0.95rem;
-  color: #475569;
-  background: #f8fafc;
+  color: #52716a;
+  background: #f4f8f5;
   padding: 0.85rem 1.25rem;
   border-radius: 8px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid #dce8e2;
 }
 
 .badge {
-  background: #e2e8f0;
-  color: #1e293b;
+  background: #e2f5ee;
+  color: #17604b;
   padding: 0.2rem 0.55rem;
   border-radius: 999px;
   font-size: 0.8rem;
@@ -187,17 +187,17 @@
 }
 
 .metricCard {
-  background: #f8fafc;
+  background: #f4f8f5;
   padding: 1.25rem;
   border-radius: 8px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid #dce8e2;
 }
 
 .metricLabel {
   margin: 0;
   font-size: 0.78rem;
   font-weight: 700;
-  color: #64748b;
+  color: #627772;
   letter-spacing: 0.05em;
   text-transform: uppercase;
 }
@@ -210,16 +210,16 @@
 
 .summaryBox {
   background: #ffffff;
-  border: 1px solid #e2e8f0;
+  border: 1px solid #dce8e2;
   border-radius: 8px;
   padding: 1.25rem;
-  color: #334155;
+  color: #315d54;
   line-height: 1.6;
 }
 
 .tableWrapper {
   overflow-x: auto;
-  border: 1px solid #e2e8f0;
+  border: 1px solid #dce8e2;
   border-radius: 8px;
 }
 
@@ -231,19 +231,19 @@
 }
 
 .table th {
-  background: #f1f5f9;
+  background: #eaf3ee;
   padding: 0.85rem 1rem;
-  color: #334155;
+  color: #315d54;
   font-weight: 700;
-  border-bottom: 2px solid #cbd5e1;
+  border-bottom: 2px solid #c9ddd3;
 }
 
 .table td {
   padding: 0.75rem 1rem;
-  border-bottom: 1px solid #e2e8f0;
-  color: #1e293b;
+  border-bottom: 1px solid #e8efeb;
+  color: #173a40;
 }
 
 .table tbody tr:hover {
-  background: #f8fafc;
+  background: #f4f8f5;
 }
