@@ -10,6 +10,93 @@ stock data sourced ahead of time from Alpha Vantage.
 
 Checkout the project here -> [StockBridge](https://stockbridge-client.vercel.app) 
 
+## Requirements
+
+Hardware we tested on / recommend for the full Docker stack (13 containers):
+
+- 4+ CPU cores with virtualization enabled
+- 8 GB RAM (the stack uses roughly 1 GB, the rest is for Docker Desktop)
+- about 5 GB of free disk for the images and the database volume
+- Windows 10/11, macOS or Linux
+
+Software:
+
+- Docker Desktop 4.x, or Docker Engine 24+ with the compose plugin
+- Node.js 22+ and npm, only needed to run the tests or run services outside Docker
+- Chrome, Edge or Firefox
+
+## Quick start
+
+```bash
+git clone <repository-url> StockBridge
+cd StockBridge
+docker compose up --build -d
+```
+
+The first build takes a few minutes. Once `docker compose ps` shows the
+containers as healthy (around 30 seconds) open http://localhost:5173.
+You don't need an API key or a `.env` file, the database gets seeded from
+`database/seed/daily_stock_prices.csv` (20 companies, Jun 22 to Nov 30 2026).
+
+`docker compose down` stops everything (`-v` also removes the database volume).
+
+| Component | URL |
+| --- | --- |
+| Client | http://localhost:5173 |
+| Primary registry | http://localhost:4001/api/health |
+| Backup registry | http://localhost:4002/api/health |
+| S1 - S7 | http://localhost:5001 - http://localhost:5007 |
+| PostgreSQL | localhost:5433 (postgres:5432 inside compose) |
+
+Tests (needs Node.js):
+
+```bash
+npm install
+npm test
+```
+
+## Demo steps
+
+1. Open the service catalog. All 7 services should be listed, with the
+   "Live updates" and "Primary Registry" badges. Searching `roi` or
+   `stock lookup` goes to the registry.
+2. Open a service and run it. The client calls the URL the registry gave it.
+3. `docker compose stop s6-top-movers` - S6 deregisters from both registries
+   on shutdown and its card disappears without refreshing the page. Opening
+   its page now shows that it is not registered. `docker compose start s6-top-movers`
+   brings it back.
+4. `docker compose stop registry-primary` - the client switches to the backup
+   registry (badge changes to "Failover: Backup Registry") and still lists all
+   services.
+5. `docker compose start registry-primary` - the primary copies the catalog
+   back from the backup when it starts, and the client moves back to it within
+   about 15 seconds.
+
+To see what the registries are doing: `docker compose logs -f registry-primary registry-backup`,
+or watch the event stream directly with `curl -N http://localhost:4001/api/events`.
+
+## Registry API
+
+Primary and backup run the same code. Routes are under `/api` (the root paths
+also work).
+
+| Route | What it does |
+| --- | --- |
+| `GET /services?q=` | healthy services, `q` filters on id, name and description (all words must match) |
+| `GET /services/:serviceId` | a single service |
+| `GET /events` | SSE stream: `snapshot` first, then `service.registered`, `service.deregistered`, `service.unhealthy`, `service.healthy`, `service.evicted` |
+| `POST /register` | register/update a service (`serviceId`, `name`, `url`, `description`, `endpoints`, `version`) |
+| `POST /heartbeat/:serviceId` | renew the lease, a `404` means register again |
+| `POST /deregister` | remove a service (`serviceId`) |
+| `POST /sync` | internal, used by the peer registry |
+| `GET /health` | role, number of active services, peer status, event subscribers |
+
+Each service registers with both registries and sends both a heartbeat every
+5 seconds. After 15 seconds without one the record is marked unhealthy, after
+30 it is removed. The registries push changes to each other and also pull each
+other's catalog every 4 seconds (newest heartbeat wins), which is how a
+restarted registry gets its catalog back.
+
 ## Current implementation
 
 The current implementation includes:
@@ -22,8 +109,11 @@ The current implementation includes:
 - Loading, empty, error, and render-failure states.
 - Responsive service cards with links to discovered services.
 - Vercel deployment packaging.
-- Primary and backup in-memory registries with heartbeat expiry and snapshot
-  reconciliation.
+- Primary and backup in-memory registries with heartbeat expiry and two-way
+  sync, so a restarted registry gets its catalog back from the other one.
+- Registry event stream (SSE) that the client subscribes to, so services show
+  up or disappear without waiting for the next poll.
+- Client failover to the backup registry and switching back to the primary.
 - PostgreSQL schema with separate loader-writer and service-reader roles.
 - Seed/API data loader with run tracking and validation.
 - S1 historical stock lookup service.
@@ -101,7 +191,7 @@ BACKUP_REGISTRY_URL=http://localhost:4002 \
 
 The loader requires a PostgreSQL database initialized from
 `database/init.sql`. The S1 service exposes
-`http://localhost:5001/api/historical?ticker=AAPL&startDate=2024-01-01&endDate=2024-01-31`.
+`http://localhost:5001/api/historical?ticker=AAPL&startDate=2026-10-01&endDate=2026-10-31`.
 
 To inspect the Compose database:
 
@@ -149,7 +239,8 @@ To start the local platform stack with Docker Compose:
 npm run docker:up
 ```
 
-This starts PostgreSQL, both registries, the seed loader, S1, and the client.
+This starts PostgreSQL, both registries, the seed loader, the loader controls,
+S1 to S7, and the client.
 The loader is a one-shot container; subsequent `docker compose up` runs reuse
 the database volume and rerun the seed command.
 
