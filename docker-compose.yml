@@ -1,0 +1,346 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: stockbridge-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: stockbridge_db
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres_admin_password_2026
+    ports:
+      - "5433:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./database/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d stockbridge_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  registry-primary:
+    build:
+      context: .
+      dockerfile: registry/Dockerfile
+    environment:
+      PORT: 4001
+      NODE_ROLE: PRIMARY
+      PEER_REGISTRY_URL: http://registry-backup:4002
+    restart: unless-stopped
+    ports:
+      - "4001:4001"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4001/api/health').then(r => { if (!r.ok) process.exit(1) }).catch(() => process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  registry-backup:
+    build:
+      context: .
+      dockerfile: registry/Dockerfile
+    environment:
+      PORT: 4002
+      NODE_ROLE: BACKUP
+      PEER_REGISTRY_URL: http://registry-primary:4001
+    restart: unless-stopped
+    ports:
+      - "4002:4002"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4002/api/health').then(r => { if (!r.ok) process.exit(1) }).catch(() => process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  data-loader:
+    build:
+      context: .
+      dockerfile: data-loader/Dockerfile
+    command: ["node", "src/index.js", "seed"]
+    environment:
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: stockbridge_db
+      DB_USER_RW: stock_writer
+      DB_PASSWORD_RW: writer_secure_pass_2026
+      LOG_LEVEL: info
+    volumes:
+      - ./database/seed:/app/database/seed:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  loader-control:
+    build:
+      context: .
+      dockerfile: data-loader/Dockerfile
+    command: ["node", "src/control-server.js"]
+    environment:
+      PORT: 5008
+      LOADER_CONTROL_MODE: local
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: stockbridge_db
+      DB_USER_RW: stock_writer
+      DB_PASSWORD_RW: writer_secure_pass_2026
+      ALPHA_VANTAGE_API_KEY: ${ALPHA_VANTAGE_API_KEY:-}
+      AV_REQUEST_DELAY_MS: ${AV_REQUEST_DELAY_MS:-15000}
+      AV_DAILY_REQUEST_LIMIT: ${AV_DAILY_REQUEST_LIMIT:-25}
+      LOG_LEVEL: info
+    ports:
+      - "127.0.0.1:5008:5008"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5008/api/loader/run').then(r => { if (!r.ok) process.exit(1) }).catch(() => process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  s1-historical-lookup:
+    build:
+      context: .
+      dockerfile: services/s1-historical-lookup/Dockerfile
+    restart: unless-stopped
+    environment:
+      PORT: 5001
+      SERVICE_URL: ${S1_PUBLIC_URL:-http://localhost:5001}
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: stockbridge_db
+      DB_USER_RO: stock_reader
+      DB_PASSWORD_RO: reader_secure_pass_2026
+      PRIMARY_REGISTRY_URL: http://registry-primary:4001
+      BACKUP_REGISTRY_URL: http://registry-backup:4002
+    ports:
+      - "5001:5001"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      registry-primary:
+        condition: service_healthy
+      registry-backup:
+        condition: service_healthy
+      data-loader:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5001/health').then(r => { if (!r.ok) process.exit(1) }).catch(() => process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  s2-roi:
+    build:
+      context: .
+      dockerfile: services/s2-roi/Dockerfile
+    restart: unless-stopped
+    environment:
+      PORT: 5002
+      SERVICE_URL: ${S2_PUBLIC_URL:-http://localhost:5002}
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: stockbridge_db
+      DB_USER_RO: stock_reader
+      DB_PASSWORD_RO: reader_secure_pass_2026
+      PRIMARY_REGISTRY_URL: http://registry-primary:4001
+      BACKUP_REGISTRY_URL: http://registry-backup:4002
+    ports:
+      - "5002:5002"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      registry-primary:
+        condition: service_healthy
+      registry-backup:
+        condition: service_healthy
+      data-loader:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5002/health').then(r => { if (!r.ok) process.exit(1) }).catch(() => process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  s3-company-comparison:
+    build:
+      context: .
+      dockerfile: services/s3-company-comparison/Dockerfile
+    restart: unless-stopped
+    environment:
+      PORT: 5003
+      SERVICE_URL: ${S3_PUBLIC_URL:-http://localhost:5003}
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: stockbridge_db
+      DB_USER_RO: stock_reader
+      DB_PASSWORD_RO: reader_secure_pass_2026
+      PRIMARY_REGISTRY_URL: http://registry-primary:4001
+      BACKUP_REGISTRY_URL: http://registry-backup:4002
+    ports:
+      - "5003:5003"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      registry-primary:
+        condition: service_healthy
+      registry-backup:
+        condition: service_healthy
+      data-loader:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5003/health').then(r => { if (!r.ok) process.exit(1) }).catch(() => process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  s4-price-alert:
+    build:
+      context: .
+      dockerfile: services/s4-price-alert/Dockerfile
+    restart: unless-stopped
+    environment:
+      PORT: 5004
+      SERVICE_URL: ${S4_PUBLIC_URL:-http://localhost:5004}
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: stockbridge_db
+      DB_USER_RO: stock_reader
+      DB_PASSWORD_RO: reader_secure_pass_2026
+      PRIMARY_REGISTRY_URL: http://registry-primary:4001
+      BACKUP_REGISTRY_URL: http://registry-backup:4002
+    ports:
+      - "5004:5004"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      registry-primary:
+        condition: service_healthy
+      registry-backup:
+        condition: service_healthy
+      data-loader:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5004/health').then(r => { if (!r.ok) process.exit(1) }).catch(() => process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  s5-portfolio-performance:
+    build:
+      context: .
+      dockerfile: services/s5-portfolio-performance/Dockerfile
+    restart: unless-stopped
+    environment:
+      PORT: 5005
+      SERVICE_URL: ${S5_PUBLIC_URL:-http://localhost:5005}
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: stockbridge_db
+      DB_USER_RO: stock_reader
+      DB_PASSWORD_RO: reader_secure_pass_2026
+      PRIMARY_REGISTRY_URL: http://registry-primary:4001
+      BACKUP_REGISTRY_URL: http://registry-backup:4002
+    ports:
+      - "5005:5005"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      registry-primary:
+        condition: service_healthy
+      registry-backup:
+        condition: service_healthy
+      data-loader:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5005/health').then(r => { if (!r.ok) process.exit(1) }).catch(() => process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  s6-top-movers:
+    build:
+      context: .
+      dockerfile: services/s6-top-movers/Dockerfile
+    restart: unless-stopped
+    environment:
+      PORT: 5006
+      SERVICE_URL: ${S6_PUBLIC_URL:-http://localhost:5006}
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: stockbridge_db
+      DB_USER_RO: stock_reader
+      DB_PASSWORD_RO: reader_secure_pass_2026
+      PRIMARY_REGISTRY_URL: http://registry-primary:4001
+      BACKUP_REGISTRY_URL: http://registry-backup:4002
+    ports:
+      - "5006:5006"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      registry-primary:
+        condition: service_healthy
+      registry-backup:
+        condition: service_healthy
+      data-loader:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5006/health').then(r => { if (!r.ok) process.exit(1) }).catch(() => process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  s7-moving-average:
+    build:
+      context: .
+      dockerfile: services/s7-moving-average/Dockerfile
+    restart: unless-stopped
+    environment:
+      PORT: 5007
+      SERVICE_URL: ${S7_PUBLIC_URL:-http://localhost:5007}
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: stockbridge_db
+      DB_USER_RO: stock_reader
+      DB_PASSWORD_RO: reader_secure_pass_2026
+      PRIMARY_REGISTRY_URL: http://registry-primary:4001
+      BACKUP_REGISTRY_URL: http://registry-backup:4002
+    ports:
+      - "5007:5007"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      registry-primary:
+        condition: service_healthy
+      registry-backup:
+        condition: service_healthy
+      data-loader:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5007/health').then(r => { if (!r.ok) process.exit(1) }).catch(() => process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  client:
+    build:
+      context: ./client
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      API_MODE: live
+      REGISTRY_URLS: http://localhost:4001,http://localhost:4002
+    ports:
+      - "127.0.0.1:5173:80"
+    depends_on:
+      registry-primary:
+        condition: service_healthy
+      registry-backup:
+        condition: service_healthy
+      loader-control:
+        condition: service_started
+
+volumes:
+  pgdata:
+    driver: local

@@ -4,17 +4,20 @@
   "description": "StockBridge: Dynamic Microservice Provisioning & Discovery Platform for Financial Time-Series Analytics",
   "private": true,
   "scripts": {
-    "setup": "npm install && npm --prefix registry install && npm --prefix data-loader install && npm --prefix client install && npm --prefix packages/service-client install",
-    "docker:up": "docker-compose up --build",
-    "docker:down": "docker-compose down -v",
-    "test": "echo \"Running suite of health checks and unit tests across services...\""
+    "setup": "npm install",
+    "test": "npm run test --workspaces --if-present",
+    "build": "npm run build --workspaces --if-present",
+    "platform": "node scripts/stockbridge.mjs",
+    "docker:up": "npm run platform -- up",
+    "docker:down": "npm run platform -- down",
+    "docker:logs": "npm run platform -- logs"
   },
   "workspaces": [
+    "client",
     "registry",
     "packages/*",
     "data-loader",
-    "services/*",
-    "client"
+    "services/*"
   ],
   "keywords": [
     "microservices",
