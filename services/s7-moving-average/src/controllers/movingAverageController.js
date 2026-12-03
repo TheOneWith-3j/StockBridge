@@ -1,5 +1,6 @@
 import { query } from '@stockbridge/db-client';
 import { LRUCache } from '../cache/lruCache.js';
+import { LONG_WINDOW, buildSeries, classifyTrend, lookbackNotice } from '../lib/movingAverage.js';
 
 const cache = new LRUCache(100, 5 * 60 * 1000);
 const ISO_DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
@@ -17,30 +18,23 @@ function isValidCalendarDate(dateStr) {
   );
 }
 
-function computeSMA(values, windowSize, endIndex) {
-  if (endIndex + 1 < windowSize) return null;
-  let sum = 0;
-  for (let i = endIndex - windowSize + 1; i <= endIndex; i++) {
-    sum += values[i];
-  }
-  return Number((sum / windowSize).toFixed(4));
-}
-
-function determineTrend(latestClose, sma20, sma50) {
-  if (sma20 !== null && sma50 !== null) {
-    if (latestClose > sma20 && sma20 > sma50) return 'Bullish (Uptrend)';
-    if (latestClose < sma20 && sma20 < sma50) return 'Bearish (Downtrend)';
-    if (sma20 > sma50 * 1.005) return 'Moderately Bullish';
-    if (sma20 < sma50 * 0.995) return 'Moderately Bearish';
-    return 'Neutral (Consolidation)';
-  }
-  if (sma20 !== null) {
-    if (latestClose > sma20 * 1.005) return 'Bullish (Short-Term)';
-    if (latestClose < sma20 * 0.995) return 'Bearish (Short-Term)';
-    return 'Neutral (Short-Term)';
-  }
-  return 'Insufficient Data (< 20 trading days)';
-}
+// Prices inside the range plus the LONG_WINDOW - 1 trading days before it,
+// which is exactly what the first 50-day average in the range needs.
+const PRICES_SQL = `
+  SELECT trade_date, close_price
+    FROM daily_stock_prices
+   WHERE ticker = $1
+     AND trade_date <= $3
+     AND trade_date >= COALESCE(
+           (SELECT min(trade_date) FROM (
+              SELECT trade_date
+                FROM daily_stock_prices
+               WHERE ticker = $1 AND trade_date < $2
+               ORDER BY trade_date DESC
+               LIMIT ${LONG_WINDOW - 1}
+            ) lookback),
+           $2::date)
+   ORDER BY trade_date ASC`;
 
 export async function getMovingAverages(req, res) {
   const { ticker, startDate, endDate } = req.query;
@@ -86,46 +80,8 @@ export async function getMovingAverages(req, res) {
       return res.status(404).json({ error: `Ticker ${cleanTicker} not found` });
     }
 
-    // Fetch up to 250 trading days up to endDate so 20-day and 50-day SMAs
-    // have full lookback history even for short display windows.
-    const priceResult = await query(
-      `SELECT trade_date, close_price
-       FROM (
-         SELECT trade_date, close_price
-         FROM daily_stock_prices
-         WHERE ticker = $1 AND trade_date <= $2
-         ORDER BY trade_date DESC
-         LIMIT 250
-       ) sub
-       ORDER BY trade_date ASC`,
-      [cleanTicker, cleanEnd]
-    );
-
-    const allRows = priceResult.rows;
-    if (allRows.length === 0) {
-      return res.status(404).json({
-        error: `No trading price data found for ${cleanTicker} on or before ${cleanEnd}`,
-      });
-    }
-
-    const closes = allRows.map((r) => parseFloat(r.close_price));
-    const series = [];
-
-    for (let i = 0; i < allRows.length; i++) {
-      const rawDate = allRows[i].trade_date;
-      const dateStr = rawDate instanceof Date
-        ? rawDate.toISOString().slice(0, 10)
-        : String(rawDate).slice(0, 10);
-
-      if (dateStr >= cleanStart && dateStr <= cleanEnd) {
-        series.push({
-          trade_date: dateStr,
-          close: Number(closes[i].toFixed(4)),
-          sma20: computeSMA(closes, 20, i),
-          sma50: computeSMA(closes, 50, i),
-        });
-      }
-    }
+    const priceResult = await query(PRICES_SQL, [cleanTicker, cleanStart, cleanEnd]);
+    const series = buildSeries(priceResult.rows, cleanStart, cleanEnd);
 
     if (series.length === 0) {
       return res.status(404).json({
@@ -134,7 +90,7 @@ export async function getMovingAverages(req, res) {
     }
 
     const latest = series[series.length - 1];
-    const trend = determineTrend(latest.close, latest.sma20, latest.sma50);
+    const trend = classifyTrend(latest.sma20, latest.sma50);
     const queryDurationMs = (companyResult.durationMs || 0) + (priceResult.durationMs || 0);
 
     const payload = {
@@ -147,7 +103,8 @@ export async function getMovingAverages(req, res) {
       sma50: latest.sma50,
       trend,
       tradingDaysInRange: series.length,
-      lookbackDaysAvailable: allRows.length,
+      lookbackDaysAvailable: priceResult.rowCount - series.length,
+      notice: lookbackNotice(series),
       series,
       cached: false,
       queryDurationMs,

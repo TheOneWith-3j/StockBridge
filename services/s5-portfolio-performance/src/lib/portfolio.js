@@ -1,5 +1,6 @@
 const ISO_DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 const TICKER_REGEX = /^[A-Z]{1,10}$/;
+export const MIN_DAYS_TO_ANNUALIZE = 30;
 
 function isValidCalendarDate(dateStr) {
   if (!ISO_DATE_REGEX.test(dateStr)) return false;
@@ -144,10 +145,12 @@ export function computePortfolioPerformance(validHoldings, initialInvestment) {
   const netProfit = finalValue - initialInvestment;
   const totalReturnPct = initialInvestment > 0 ? (netProfit / initialInvestment) * 100 : 0;
   const holdingDays = maxDays || 1;
+  // Compounding a few days of movement to a full year gives meaningless
+  // figures, so the annual rate is only reported for longer holdings.
   const annualizedReturnPct =
-    initialInvestment > 0 && finalValue > 0
+    holdingDays >= MIN_DAYS_TO_ANNUALIZE && initialInvestment > 0 && finalValue > 0
       ? (Math.pow(finalValue / initialInvestment, 365 / holdingDays) - 1) * 100
-      : totalReturnPct;
+      : null;
 
   return {
     summary: {
@@ -155,7 +158,7 @@ export function computePortfolioPerformance(validHoldings, initialInvestment) {
       finalValue: Number(finalValue.toFixed(2)),
       netProfit: Number(netProfit.toFixed(2)),
       totalReturnPct: Number(totalReturnPct.toFixed(2)),
-      annualizedReturnPct: Number(annualizedReturnPct.toFixed(2)),
+      annualizedReturnPct: annualizedReturnPct === null ? null : Number(annualizedReturnPct.toFixed(2)),
       holdingDays,
       holdingsCount: breakdown.length,
     },

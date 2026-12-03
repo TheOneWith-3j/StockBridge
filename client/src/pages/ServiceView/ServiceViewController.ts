@@ -38,7 +38,7 @@ export interface S2Response {
     finalValue: number;
     netProfit: number;
     percentageROI: number;
-    annualizedROI: number;
+    annualizedROI: number | null;
   };
   priceSummary: {
     buyDate: string;
@@ -149,7 +149,7 @@ export interface S5Response {
     finalValue: number;
     netProfit: number;
     totalReturnPct: number;
-    annualizedReturnPct: number;
+    annualizedReturnPct: number | null;
     holdingDays: number;
     holdingsCount: number;
   };
@@ -199,7 +199,8 @@ export interface S7Response {
   latestClose: number;
   sma20: number | null;
   sma50: number | null;
-  trend: string;
+  trend: "Uptrend" | "Downtrend" | "Sideways" | "Insufficient data";
+  notice: string | null;
   tradingDaysInRange: number;
   lookbackDaysAvailable: number;
   series: MovingAveragePoint[];

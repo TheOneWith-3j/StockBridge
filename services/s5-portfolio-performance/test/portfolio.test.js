@@ -65,3 +65,24 @@ test('computePortfolioPerformance: normalizes weights and computes aggregate ret
   assert.equal(out.bestHolding.ticker, 'AAPL');
   assert.equal(out.worstHolding.ticker, 'MSFT');
 });
+
+test('computePortfolioPerformance: only annualizes holdings of 30 days or more', () => {
+  const company = { ticker: 'AAPL', name: 'Apple Inc.', sector: 'Technology' };
+  const holding = (endDate) => [{
+    ticker: 'AAPL',
+    weight: 1,
+    company,
+    rows: [
+      { trade_date: '2026-10-01', open_price: '100', close_price: '100' },
+      { trade_date: endDate, open_price: '102', close_price: '102' },
+    ],
+  }];
+
+  const short = computePortfolioPerformance(holding('2026-10-05'), 1000);
+  assert.equal(short.summary.totalReturnPct, 2);
+  assert.equal(short.summary.annualizedReturnPct, null);
+
+  const long = computePortfolioPerformance(holding('2026-11-30'), 1000);
+  assert.equal(typeof long.summary.annualizedReturnPct, 'number');
+  assert.ok(long.summary.annualizedReturnPct > 2);
+});

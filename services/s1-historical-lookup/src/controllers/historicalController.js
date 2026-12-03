@@ -74,12 +74,12 @@ export async function getHistoricalPrices(req, res) {
        FROM daily_stock_prices
        WHERE ticker = $1 AND trade_date >= $2 AND trade_date <= $3
        ORDER BY trade_date ASC`,
-      [cleanTicker, startDate, endDate]
+      [cleanTicker, cleanStart, cleanEnd]
     );
 
     const payload = {
       company,
-      requestedRange: { startDate, endDate },
+      requestedRange: { startDate: cleanStart, endDate: cleanEnd },
       count: pricesResult.rowCount,
       queryDurationMs: pricesResult.durationMs,
       cached: false,

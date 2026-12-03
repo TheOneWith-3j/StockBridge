@@ -1,6 +1,11 @@
 import pg from 'pg';
 
-const { Pool } = pg;
+const { Pool, types } = pg;
+
+// Keep DATE columns as 'YYYY-MM-DD' strings. The default parser builds a
+// local-midnight Date, which serializes to the previous day east of UTC.
+const DATE_OID = 1082;
+types.setTypeParser(DATE_OID, (value) => value);
 
 const ssl =
   process.env.DB_SSL === 'true'

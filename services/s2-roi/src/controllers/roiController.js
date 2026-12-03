@@ -5,6 +5,7 @@ const cache = new LRUCache(100, 5 * 60 * 1000);
 const ISO_DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 const TICKER_REGEX = /^[A-Z]{1,10}$/;
 const SERVICE_ID = 's2-roi-calculator';
+export const MIN_DAYS_TO_ANNUALIZE = 30;
 
 function isValidCalendarDate(dateStr) {
   if (!ISO_DATE_REGEX.test(dateStr)) return false;
@@ -79,7 +80,7 @@ export async function calculateROI(req, res) {
        WHERE ticker = $1 AND trade_date >= $2 AND trade_date <= $3
        ORDER BY trade_date ASC 
        LIMIT 1`,
-      [cleanTicker, startDate, endDate]
+      [cleanTicker, cleanStart, cleanEnd]
     );
 
     const endPriceResult = await query(
@@ -88,12 +89,12 @@ export async function calculateROI(req, res) {
        WHERE ticker = $1 AND trade_date >= $2 AND trade_date <= $3
        ORDER BY trade_date DESC 
        LIMIT 1`,
-      [cleanTicker, startDate, endDate]
+      [cleanTicker, cleanStart, cleanEnd]
     );
 
     if (startPriceResult.rowCount === 0 || endPriceResult.rowCount === 0) {
       return res.status(404).json({
-        error: `Insufficient trading price data for ${cleanTicker} between ${startDate} and ${endDate}`,
+        error: `Insufficient trading price data for ${cleanTicker} between ${cleanStart} and ${cleanEnd}`,
       });
     }
 
@@ -115,9 +116,11 @@ export async function calculateROI(req, res) {
     const diffTime = Math.abs(endDay.getTime() - startDay.getTime());
     const daysHeld = Math.max(1, Math.ceil(diffTime / (1000 * 60 * 60 * 24)));
 
-    const annualizedROI = daysHeld > 0 
-      ? ((Math.pow(sellPrice / buyPrice, 365 / daysHeld) - 1) * 100) 
-      : percentageROI;
+    // Compounding a few days of movement to a full year gives meaningless
+    // figures, so the annual rate is only reported for longer holdings.
+    const annualizedROI = daysHeld >= MIN_DAYS_TO_ANNUALIZE
+      ? (Math.pow(sellPrice / buyPrice, 365 / daysHeld) - 1) * 100
+      : null;
 
     const queryDurationMs = (startPriceResult.durationMs || 0) + (endPriceResult.durationMs || 0);
 
@@ -129,7 +132,7 @@ export async function calculateROI(req, res) {
         finalValue: Number(finalValue.toFixed(2)),
         netProfit: Number(netProfit.toFixed(2)),
         percentageROI: Number(percentageROI.toFixed(2)),
-        annualizedROI: Number(annualizedROI.toFixed(2)),
+        annualizedROI: annualizedROI === null ? null : Number(annualizedROI.toFixed(2)),
       },
       priceSummary: {
         buyDate: startRow.trade_date,

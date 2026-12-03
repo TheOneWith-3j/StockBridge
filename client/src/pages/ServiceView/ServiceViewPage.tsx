@@ -347,7 +347,7 @@ export function ServiceViewPage() {
                 <div className={styles.metricCard}>
                   <p className={styles.metricLabel}>Annualized Yield</p>
                   <p className={styles.metricValue} style={{ color: "#0284c7" }}>
-                    {s5Result.summary.annualizedReturnPct}% / yr
+                    {s5Result.summary.annualizedReturnPct === null ? "n/a (under 30 days)" : `${s5Result.summary.annualizedReturnPct}% / yr`}
                   </p>
                 </div>
               </div>
@@ -487,7 +487,7 @@ export function ServiceViewPage() {
               <div className={styles.metricGrid}>
                 <div className={styles.metricCard}>
                   <p className={styles.metricLabel}>Trend Signal</p>
-                  <p className={styles.metricValue} style={{ color: s7Result.trend.includes("Bullish") ? "#16a34a" : s7Result.trend.includes("Bearish") ? "#dc2626" : "#0284c7", fontSize: "1.1rem" }}>
+                  <p className={styles.metricValue} style={{ color: s7Result.trend === "Uptrend" ? "#16a34a" : s7Result.trend === "Downtrend" ? "#dc2626" : "#0284c7", fontSize: "1.1rem" }}>
                     {s7Result.trend}
                   </p>
                 </div>
@@ -513,6 +513,8 @@ export function ServiceViewPage() {
                   </p>
                 </div>
               </div>
+
+              {s7Result.notice && <div className={styles.summaryBox}>{s7Result.notice}</div>}
 
               <div className={styles.tableWrapper}>
                 <table className={styles.table}>
@@ -680,7 +682,7 @@ export function ServiceViewPage() {
                 <div className={styles.metricCard}>
                   <p className={styles.metricLabel}>Annualized Yield</p>
                   <p className={styles.metricValue} style={{ color: "#0284c7" }}>
-                    {s2Result.investment.annualizedROI}% / yr
+                    {s2Result.investment.annualizedROI === null ? "n/a (under 30 days)" : `${s2Result.investment.annualizedROI}% / yr`}
                   </p>
                 </div>
               </div>
