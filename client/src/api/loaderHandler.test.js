@@ -31,14 +31,23 @@ function createResponse() {
   };
 }
 
-function createRequest(method, { url = "/api/loader/run", body, token, origin = "https://demo.example" } = {}) {
+function createRequest(method, {
+  url = "/api/loader/run",
+  body,
+  token,
+  origin = "https://demo.example",
+  referer,
+  fetchSite,
+} = {}) {
   return {
     method,
     url,
     body,
     headers: {
       host: "demo.example",
-      origin,
+      ...(origin ? { origin } : {}),
+      ...(referer ? { referer } : {}),
+      ...(fetchSite ? { "sec-fetch-site": fetchSite } : {}),
       "content-type": "application/json",
       ...(token ? { authorization: `Bearer ${token}` } : {}),
     },
@@ -263,5 +272,86 @@ describe("production loader job API", () => {
       instances: { succeeded: 0, failed: 0, running: 1, waiting: 0, pending: 0, unknown: 0 },
     });
     expect(JSON.stringify(statusResponse.payload)).not.toContain("must-not-return");
+  });
+
+  it("allows same-origin status polling when the browser omits Origin", async () => {
+    const runStatus = {
+      name: "stockbridge-loader-seed-a1b2c3d4",
+      job_name: "stockbridge-data-loader",
+      status: "running",
+    };
+    const fetchImpl = createFetchForRun(runStatus);
+    const response = createResponse();
+    await handleLoaderRequest(
+      createRequest("GET", {
+        url: `/api/loader/run?name=${runStatus.name}`,
+        token: configuredEnv.STOCKBRIDGE_OPERATOR_TOKEN,
+        origin: null,
+        referer: "https://demo.example/",
+      }),
+      response,
+      { env: configuredEnv, fetchImpl },
+    );
+
+    expect(response.statusCode).toBe(200);
+    expect(response.payload.run.status).toBe("running");
+  });
+
+  it("still rejects cross-origin status polling without Origin", async () => {
+    const fetchImpl = vi.fn();
+    const response = createResponse();
+    await handleLoaderRequest(
+      createRequest("GET", {
+        url: "/api/loader/run?name=stockbridge-loader-seed-a1b2c3d4",
+        token: configuredEnv.STOCKBRIDGE_OPERATOR_TOKEN,
+        origin: null,
+        referer: "https://attacker.example/",
+      }),
+      response,
+      { env: configuredEnv, fetchImpl },
+    );
+
+    expect(response.statusCode).toBe(403);
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it("still requires the operator token for status polling without Origin", async () => {
+    const fetchImpl = vi.fn();
+    const response = createResponse();
+    await handleLoaderRequest(
+      createRequest("GET", {
+        url: "/api/loader/run?name=stockbridge-loader-seed-a1b2c3d4",
+        origin: null,
+        referer: "https://demo.example/",
+      }),
+      response,
+      { env: configuredEnv, fetchImpl },
+    );
+
+    expect(response.statusCode).toBe(401);
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it("allows same-origin status polling using Fetch Metadata when Referer is absent", async () => {
+    const runStatus = {
+      name: "stockbridge-loader-seed-a1b2c3d4",
+      job_name: "stockbridge-data-loader",
+      status: "running",
+    };
+    const fetchImpl = createFetchForRun(runStatus);
+    const response = createResponse();
+    await handleLoaderRequest(
+      createRequest("GET", {
+        url: `/api/loader/run?name=${runStatus.name}`,
+        token: configuredEnv.STOCKBRIDGE_OPERATOR_TOKEN,
+        origin: null,
+        fetchSite: "same-origin",
+      }),
+      response,
+      { env: configuredEnv, fetchImpl },
+    );
+
+    expect(response.statusCode).toBe(200);
+    expect(response.payload.run.status).toBe("running");
   });
 });

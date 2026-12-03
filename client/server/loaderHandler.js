@@ -35,13 +35,19 @@ function send(res, status, payload) {
   return res.status(status).json(payload);
 }
 
-function hasSameOrigin(req) {
-  const origin = req.headers.origin;
+function hasSameOrigin(req, { allowRefererFallback = false } = {}) {
   const host = req.headers.host;
-  if (!origin || !host) return false;
+  if (!host) return false;
+
+  const origin = req.headers.origin;
+  const referer = req.headers.referer;
+  const source = origin ?? (allowRefererFallback ? referer : undefined);
+  if (!source) {
+    return allowRefererFallback && req.headers["sec-fetch-site"] === "same-origin";
+  }
 
   try {
-    const originUrl = new URL(origin);
+    const originUrl = new URL(source);
     const forwardedProtocol = req.headers["x-forwarded-proto"];
     const expectedProtocol = typeof forwardedProtocol === "string"
       ? `${forwardedProtocol.split(",")[0].trim()}:`
@@ -145,7 +151,7 @@ export async function handleLoaderRequest(req, res, {
   if (!config.configured) {
     return send(res, 503, { error: "Production loader controls are not configured." });
   }
-  if (!hasSameOrigin(req)) {
+  if (!hasSameOrigin(req, { allowRefererFallback: method === "GET" })) {
     return send(res, 403, { error: "Request origin is not allowed." });
   }
   if (!hasOperatorToken(req, config.operatorToken)) {
