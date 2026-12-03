@@ -577,13 +577,14 @@ export function ServiceViewPage() {
                       <th>Ticker</th>
                       <th>Company</th>
                       <th>Sector</th>
-                      <th>Start Price</th>
-                      <th>End Price</th>
+                      <th>Start Close</th>
+                      <th>End Close</th>
                       <th>Return %</th>
                       <th>Period Low</th>
                       <th>Period High</th>
                       <th>Avg Close</th>
                       <th>Days</th>
+                      <th>Missing</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -602,6 +603,7 @@ export function ServiceViewPage() {
                         <td>${c.periodHigh.toFixed(2)}</td>
                         <td>${c.avgClose.toFixed(2)}</td>
                         <td>{c.tradingDays}</td>
+                        <td>{c.missingDays}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -613,6 +615,38 @@ export function ServiceViewPage() {
                   Excluded: {s3Result.excluded.map((e) => `${e.ticker} (${e.reason})`).join(", ")}
                 </div>
               )}
+
+              <div className={styles.summaryBox}>
+                {s3Result.comparisons.every((c) => c.missingDays === 0)
+                  ? `All companies have a closing price on each of the ${s3Result.tradingDaysInRange} trading days in this range.`
+                  : `Missing prices (left blank, not counted as zero): ${s3Result.comparisons
+                      .filter((c) => c.missingDays > 0)
+                      .map((c) => `${c.ticker} on ${c.missingDates.map(formatDate).join(", ")}`)
+                      .join("; ")}.`}
+              </div>
+
+              <h3 className={styles.sectionHeading}>Daily Closing Prices</h3>
+              <div className={styles.tableWrapper}>
+                <table className={styles.table}>
+                  <thead>
+                    <tr>
+                      <th>Date</th>
+                      {s3Result.comparisons.map((c) => <th key={c.ticker}>{c.ticker}</th>)}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {s3Result.dailyCloses.map((day) => (
+                      <tr key={day.trade_date}>
+                        <td>{formatDate(day.trade_date)}</td>
+                        {s3Result.comparisons.map((c) => {
+                          const close = day.closes[c.ticker];
+                          return <td key={c.ticker}>{close === null || close === undefined ? "—" : `$${close.toFixed(2)}`}</td>;
+                        })}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </section>
           )}
 
@@ -706,6 +740,11 @@ export function ServiceViewPage() {
                 {s1Result.cached && <span className={styles.badge} style={{ background: "#def7ec", color: "#03543f" }}>Cached (RAM)</span>}
               </div>
 
+              {s1Result.count === 0 ? (
+                <div className={styles.summaryBox}>
+                  No stored prices for {s1Result.company.ticker} in this date range. Pick dates that include trading days (weekdays) covered by the loaded data.
+                </div>
+              ) : (
               <div className={styles.tableWrapper}>
                 <table className={styles.table}>
                   <thead>
@@ -732,6 +771,7 @@ export function ServiceViewPage() {
                   </tbody>
                 </table>
               </div>
+              )}
             </section>
           )}
         </div>

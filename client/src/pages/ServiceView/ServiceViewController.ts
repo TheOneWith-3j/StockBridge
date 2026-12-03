@@ -76,6 +76,8 @@ export interface CompanyComparisonItem {
   periodLow: number;
   avgClose: number;
   tradingDays: number;
+  missingDays: number;
+  missingDates: string[];
 }
 
 export interface S3Response {
@@ -85,6 +87,8 @@ export interface S3Response {
   bestPerformer: CompanyComparisonItem;
   worstPerformer: CompanyComparisonItem;
   comparisons: CompanyComparisonItem[];
+  tradingDaysInRange: number;
+  dailyCloses: Array<{ trade_date: string; closes: Record<string, number | null> }>;
   excluded: Array<{ ticker: string; reason: string }>;
   cached?: boolean;
   queryDurationMs: number;

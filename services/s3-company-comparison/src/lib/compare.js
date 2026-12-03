@@ -62,10 +62,16 @@ export function parseCompareParams(queryParams) {
   };
 }
 
+function toDateString(value) {
+  return value instanceof Date ? value.toISOString().slice(0, 10) : String(value).slice(0, 10);
+}
+
 /**
  * Compute comparison metrics for a single company's sorted price rows.
+ * Every company uses the same rule (FR2.1): first and last closing price in
+ * the range. Trading days with no stored price are reported, never filled.
  */
-export function computeCompanyMetrics(company, rows) {
+export function computeCompanyMetrics(company, rows, tradingDates = []) {
   if (!rows || rows.length === 0) {
     return null;
   }
@@ -73,7 +79,7 @@ export function computeCompanyMetrics(company, rows) {
   const first = rows[0];
   const last = rows[rows.length - 1];
 
-  const startPrice = Number(first.open_price || first.close_price);
+  const startPrice = Number(first.close_price);
   const endPrice = Number(last.close_price);
   const percentChange = startPrice > 0 ? ((endPrice - startPrice) / startPrice) * 100 : 0;
 
@@ -91,14 +97,16 @@ export function computeCompanyMetrics(company, rows) {
   }
 
   const avgClose = closeSum / rows.length;
+  const pricedDates = new Set(rows.map((r) => toDateString(r.trade_date)));
+  const missingDates = tradingDates.filter((d) => !pricedDates.has(d));
 
   return {
     ticker: company.ticker,
     name: company.name,
     sector: company.sector,
     currency: company.currency || 'USD',
-    startDate: first.trade_date,
-    endDate: last.trade_date,
+    startDate: toDateString(first.trade_date),
+    endDate: toDateString(last.trade_date),
     startPrice: Number(startPrice.toFixed(4)),
     endPrice: Number(endPrice.toFixed(4)),
     percentChange: Number(percentChange.toFixed(2)),
@@ -106,7 +114,31 @@ export function computeCompanyMetrics(company, rows) {
     periodLow: Number(periodLow.toFixed(4)),
     avgClose: Number(avgClose.toFixed(4)),
     tradingDays: rows.length,
+    missingDays: missingDates.length,
+    missingDates,
   };
+}
+
+/**
+ * Daily closing prices matched by trading date (FR2). A company with no
+ * price on a date gets null for that date.
+ */
+export function buildDailyCloses(tickers, rowsByTicker, tradingDates) {
+  const closesByTicker = new Map(
+    tickers.map((t) => [
+      t,
+      new Map((rowsByTicker.get(t) ?? []).map((r) => [toDateString(r.trade_date), Number(r.close_price)])),
+    ])
+  );
+
+  return tradingDates.map((date) => {
+    const closes = {};
+    for (const t of tickers) {
+      const close = closesByTicker.get(t).get(date);
+      closes[t] = close === undefined ? null : Number(close.toFixed(4));
+    }
+    return { trade_date: date, closes };
+  });
 }
 
 /**
