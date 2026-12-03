@@ -63,14 +63,6 @@
   color: #fff;
 }
 
-.environment {
-  color: #a9cec0;
-  font-size: .68rem;
-  font-weight: 800;
-  letter-spacing: .08em;
-  text-align: right;
-}
-
 .hero {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(260px, 320px);
@@ -415,23 +407,6 @@
   border-radius: 14px;
   background: #f7fcf9;
   text-align: center;
-}
-
-.serviceNodeHeading {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: .6rem;
-}
-
-.deploymentTag {
-  padding: .22rem .5rem;
-  border-radius: 999px;
-  background: #fff3dc;
-  color: #8a5c1e;
-  font-size: .65rem;
-  font-weight: 750;
 }
 
 .servicePills {
@@ -1023,12 +998,6 @@
     flex-wrap: wrap;
     justify-content: space-between;
     padding-block: .8rem;
-  }
-
-  .environment {
-    order: 1;
-    width: 100%;
-    text-align: left;
   }
 
   .hero {
