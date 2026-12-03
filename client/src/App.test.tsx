@@ -234,3 +234,59 @@ describe("service discovery", () => {
     confirmation.mockRestore();
   });
 });
+
+describe("dynamic availability", () => {
+  it("shows a deregistered service as unavailable and never calls it", async () => {
+    const fetchMock = vi.fn((_input: RequestInfo | URL) => Promise.resolve(Response.json({ services: [] })));
+    vi.stubGlobal("fetch", fetchMock);
+    window.history.replaceState({}, "", "/service/s2-roi-calculator");
+    renderApp();
+
+    expect(await screen.findByText(/s2-roi-calculator is not registered right now/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Calculate ROI & Yield" })).toBeDisabled();
+    expect(fetchMock.mock.calls.every(([input]) => !String(input).includes("/api/roi"))).toBe(true);
+  });
+
+  it("calls the service at the URL the registry advertises", async () => {
+    const user = userEvent.setup();
+    const fetchMock = vi.fn((input: RequestInfo | URL) => {
+      if (String(input).startsWith("https://roi.example.com/")) {
+        return Promise.resolve(Response.json({ error: "Ticker AAPL not found" }, { status: 404 }));
+      }
+      return Promise.resolve(Response.json({
+        services: [{
+          serviceId: "s2-roi-calculator",
+          name: "Stock ROI Calculator",
+          description: "Return on investment.",
+          url: "https://roi.example.com",
+          version: "1.0.0",
+          lastHeartbeat: Date.now(),
+        }],
+      }));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    window.history.replaceState({}, "", "/service/s2-roi-calculator");
+    renderApp();
+
+    const run = await screen.findByRole("button", { name: "Calculate ROI & Yield" });
+    await vi.waitFor(() => expect(run).toBeEnabled());
+    await user.click(run);
+
+    expect(await screen.findByText("Ticker AAPL not found")).toBeInTheDocument();
+    const call = fetchMock.mock.calls.find(([input]) => String(input).startsWith("https://roi.example.com/"));
+    expect(String(call?.[0])).toMatch(/^https:\/\/roi\.example\.com\/api\/roi\?ticker=AAPL&/);
+  });
+
+  it("sends catalog searches to the registry", async () => {
+    const user = userEvent.setup();
+    const fetchMock = vi.fn((_input: RequestInfo | URL) => Promise.resolve(Response.json({ services: [] })));
+    vi.stubGlobal("fetch", fetchMock);
+    window.history.replaceState({}, "", "/services");
+    renderApp();
+
+    await user.type(await screen.findByLabelText("Search services"), "roi");
+    await vi.waitFor(() =>
+      expect(fetchMock.mock.calls.some(([input]) => String(input).endsWith("/services?q=roi"))).toBe(true)
+    );
+  });
+});

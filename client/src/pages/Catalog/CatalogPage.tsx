@@ -2,6 +2,20 @@ import { useCatalogController } from "./CatalogController";
 import { ServiceCard } from "../../components/ServiceCard";
 import styles from "../../styles/Catalog.module.css";
 import { Link } from "react-router-dom";
+import type { RegistryEvent } from "../../api/types";
+
+const EVENT_LABELS: Record<RegistryEvent["type"], string> = {
+  "service.registered": "registered",
+  "service.deregistered": "deregistered",
+  "service.unhealthy": "stopped sending heartbeats",
+  "service.healthy": "is healthy again",
+  "service.evicted": "was removed after missing heartbeats",
+};
+
+function describeEvent(event: RegistryEvent) {
+  const time = new Date(event.at).toLocaleTimeString();
+  return `${time}: ${event.serviceId} ${EVENT_LABELS[event.type] ?? event.type}`;
+}
 
 export function CatalogPage() {
   const {
@@ -13,6 +27,8 @@ export function CatalogPage() {
     totalCount,
     filteredCount,
     isBackup,
+    liveUpdates,
+    lastEvent,
   } = useCatalogController();
 
   return (
@@ -65,18 +81,35 @@ export function CatalogPage() {
                   ? `Showing ${filteredCount} of ${totalCount} active service${totalCount === 1 ? "" : "s"}` 
                   : `${totalCount} active service${totalCount === 1 ? "" : "s"} provisioned`}
               </span>
-              <span className={`${styles.registryBadge} ${isBackup ? styles.registryBackup : styles.registryPrimary}`}>
-                <span className={`${styles.dot} ${isBackup ? styles.dotBackup : styles.dotPrimary}`} />
-                {isBackup ? "Failover: Backup Registry" : "Primary Registry"}
+              <span className={styles.badges}>
+                <span
+                  className={`${styles.registryBadge} ${liveUpdates ? styles.liveOn : styles.liveOff}`}
+                  title={liveUpdates ? "Subscribed to registry events" : "Event stream unavailable, polling the registry"}
+                >
+                  <span className={`${styles.dot} ${liveUpdates ? styles.dotLive : styles.dotOff}`} />
+                  {liveUpdates ? "Live updates" : "Polling"}
+                </span>
+                <span className={`${styles.registryBadge} ${isBackup ? styles.registryBackup : styles.registryPrimary}`}>
+                  <span className={`${styles.dot} ${isBackup ? styles.dotBackup : styles.dotPrimary}`} />
+                  {isBackup ? "Failover: Backup Registry" : "Primary Registry"}
+                </span>
               </span>
             </div>
 
+            {lastEvent && <p className={styles.lastEvent}>Last registry event, {describeEvent(lastEvent)}</p>}
+
             {services.length === 0 ? (
               <div className={styles.message}>
-                <p><strong>No services match “{query}”.</strong></p>
-                <p style={{ fontSize: "0.9rem", color: "#64748b" }}>
-                  Try searching by ticker, capability, name, or service id (e.g. "s1", "roi", "lookup", "prices").
-                </p>
+                {query.trim() ? (
+                  <>
+                    <p><strong>No services match “{query}”.</strong></p>
+                    <p style={{ fontSize: "0.9rem", color: "#64748b" }}>
+                      Try searching by capability, name, or service id (e.g. "s1", "roi", "lookup", "prices").
+                    </p>
+                  </>
+                ) : (
+                  <p><strong>No services are registered right now.</strong></p>
+                )}
               </div>
             ) : (
               <div className={styles.grid}>

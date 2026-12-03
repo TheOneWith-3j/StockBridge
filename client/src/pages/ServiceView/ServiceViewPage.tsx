@@ -3,9 +3,10 @@ import { useServiceViewController } from "./ServiceViewController";
 import type { Mover } from "./ServiceViewController";
 import styles from "../../styles/ServiceView.module.css";
 
+// The 20 tickers the data loader keeps in the database.
 const DEFAULT_TICKERS = [
-  "AAPL", "MSFT", "GOOGL", "AMZN", "TSLA", 
-  "NVDA", "META", "JNJ", "JPM", "V"
+  "AAPL", "MSFT", "NVDA", "GOOGL", "META", "DIS", "AMZN", "TSLA", "WMT", "KO",
+  "PG", "JPM", "BAC", "V", "JNJ", "UNH", "PFE", "XOM", "CVX", "BA"
 ];
 
 const MONTH_NAMES = [
@@ -71,6 +72,8 @@ function MoversTable({ title, movers }: { title: string; movers: Mover[] }) {
 export function ServiceViewPage() {
   const {
     serviceId,
+    isUnavailable,
+    isRegistryLoading,
     serviceName,
     serviceDesc,
     isRoi,
@@ -140,6 +143,14 @@ export function ServiceViewPage() {
           <span className={styles.serviceIdBadge}>{serviceId}</span>
         </div>
       </header>
+
+      {isUnavailable && (
+        <div className={styles.errorBox} role="alert">
+          <strong>{serviceId} is not registered right now.</strong> It was shut down or stopped sending
+          heartbeats, so the registry no longer lists it and it cannot be called. This page updates
+          automatically if the service registers again. <Link to="/services">Back to the catalog</Link>
+        </div>
+      )}
 
       <div className={styles.content}>
         <div className={styles.cardPanel}>
@@ -292,7 +303,7 @@ export function ServiceViewPage() {
             type="button"
             className={styles.runButton} 
             onClick={executeAnalysis} 
-            disabled={loading}
+            disabled={loading || isUnavailable || isRegistryLoading}
           >
             {loading ? "Computing Analytics..." : isPortfolio ? "Evaluate Portfolio" : isPriceAlert ? "Check Price Alerts" : isMovingAvg ? "Compute Moving Averages" : isCompare ? "Compare Companies" : isTopMovers ? "Find Top Movers" : isRoi ? "Calculate ROI & Yield" : "Retrieve Stock Prices"}
           </button>

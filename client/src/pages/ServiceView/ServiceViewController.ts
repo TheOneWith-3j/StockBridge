@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { useParams } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
-import { searchServices } from "../../api/registryClient";
+import { useServiceCatalog } from "../../api/useServiceCatalog";
 import type { Service } from "../../api/types";
 
 export interface PriceRow {
@@ -208,17 +207,56 @@ export interface S7Response {
   queryDurationMs: number;
 }
 
+export type ServiceKind =
+  | "historical"
+  | "roi"
+  | "compare"
+  | "priceAlert"
+  | "portfolio"
+  | "topMovers"
+  | "movingAverage";
+
+// Service ids start with their number from the services list (s1-..., s2-...),
+// which decides the analysis form. Everything else comes from the registry.
+const KIND_BY_PREFIX: Record<string, ServiceKind> = {
+  s1: "historical",
+  s2: "roi",
+  s3: "compare",
+  s4: "priceAlert",
+  s5: "portfolio",
+  s6: "topMovers",
+  s7: "movingAverage",
+};
+
+const ENDPOINT_BY_KIND: Record<ServiceKind, string> = {
+  historical: "/api/historical",
+  roi: "/api/roi",
+  compare: "/api/compare",
+  priceAlert: "/api/price-alert",
+  portfolio: "/api/portfolio",
+  topMovers: "/api/top-movers",
+  movingAverage: "/api/moving-average",
+};
+
+export function serviceKindOf(serviceId: string): ServiceKind | null {
+  return KIND_BY_PREFIX[serviceId.toLowerCase().split("-")[0]] ?? null;
+}
+
+// Resolves an endpoint against the URL the service registered with, keeping
+// any path prefix it is mounted under.
+export function serviceEndpointUrl(serviceUrl: string, path: string): URL {
+  const base = new URL(serviceUrl, window.location.origin);
+  if (!base.pathname.endsWith("/")) base.pathname += "/";
+  return new URL(path.replace(/^\/+/, ""), base);
+}
+
 export function useServiceViewController() {
-  const { serviceId } = useParams<{ serviceId: string }>();
+  const { serviceId = "" } = useParams<{ serviceId: string }>();
+  const catalog = useServiceCatalog();
 
-  const { data: registryData } = useQuery({
-    queryKey: ["services", "all"],
-    queryFn: () => searchServices(""),
-  });
-
-  const service: Service | undefined = registryData?.services.find(
-    (s) => s.serviceId === serviceId
-  );
+  const service: Service | undefined = catalog.allServices.find((s) => s.serviceId === serviceId);
+  const kind = serviceKindOf(serviceId);
+  const isUnavailable = !catalog.isLoading && !service;
 
   const [ticker, setTicker] = useState("AAPL");
   const [compareTickers, setCompareTickers] = useState("AAPL,MSFT,GOOGL");
@@ -240,31 +278,16 @@ export function useServiceViewController() {
   const [s6Result, setS6Result] = useState<S6Response | null>(null);
   const [s7Result, setS7Result] = useState<S7Response | null>(null);
 
-  const id = serviceId?.toLowerCase() || "";
-  const isRoi = id.includes("roi") || id.includes("s2") || service?.url?.includes("5002");
-  const isCompare = id.includes("compare") || id.includes("comparison") || id.includes("s3") || Boolean(service?.url?.includes("5003"));
-  const isPriceAlert = id.includes("alert") || id.includes("s4") || Boolean(service?.url?.includes("5004"));
-  const isPortfolio = id.includes("portfolio") || id.includes("s5") || Boolean(service?.url?.includes("5005"));
-  const isTopMovers = id.includes("top-movers") || id.includes("s6") || Boolean(service?.url?.includes("5006"));
-  const isMovingAvg = id.includes("moving-average") || id.includes("s7") || Boolean(service?.url?.includes("5007"));
-  const serviceName = service?.name || (isPortfolio ? "Portfolio Performance" : isPriceAlert ? "Stock Price Alert" : isMovingAvg ? "Moving Average" : isTopMovers ? "Top Movers Search" : isCompare ? "Company Comparison" : isRoi ? "Stock ROI Calculator" : "Historical Stock Lookup");
-  const serviceDesc = service?.description || (isPortfolio
-    ? "Calculate weighted historical returns, profit, and annualized yield across a multi-stock portfolio."
-    : isPriceAlert
-    ? "Evaluate when a stock reached a target price (above or below) across a historical date range."
-    : isMovingAvg
-    ? "Compute 20-day and 50-day simple moving averages (SMA) with bullish/bearish trend classification."
-    : isTopMovers
-    ? "Find the biggest gainers and losers across all tracked stocks between two dates."
-    : isCompare
-    ? "Compare historical stock performance, returns, and price ranges across multiple companies over a common date range."
-    : isRoi 
-    ? "Calculate percentage return on investment, annualized yield, and net profit over date ranges."
-    : "Query daily OHLCV historical time-series data for S&P 500 equities.");
+  const isRoi = kind === "roi";
+  const isCompare = kind === "compare";
+  const isPriceAlert = kind === "priceAlert";
+  const isPortfolio = kind === "portfolio";
+  const isTopMovers = kind === "topMovers";
+  const isMovingAvg = kind === "movingAverage";
+  const serviceName = service?.name ?? serviceId;
+  const serviceDesc = service?.description ?? "";
 
-  async function executeAnalysis() {
-    setLoading(true);
-    setError(null);
+  function clearResults() {
     setS1Result(null);
     setS2Result(null);
     setS3Result(null);
@@ -272,113 +295,65 @@ export function useServiceViewController() {
     setS5Result(null);
     setS6Result(null);
     setS7Result(null);
+  }
+
+  function requestParams(serviceKind: ServiceKind): Record<string, string> {
+    const range = { startDate, endDate };
+    switch (serviceKind) {
+      case "historical":
+      case "movingAverage":
+        return { ticker, ...range };
+      case "roi":
+        return { ticker, ...range, investment };
+      case "compare":
+        return { tickers: compareTickers, ...range };
+      case "priceAlert":
+        return { ticker, ...range, targetPrice, condition: alertCondition };
+      case "portfolio":
+        return { holdings: holdingsInput, ...range, investment };
+      case "topMovers":
+        return { ...range, limit };
+    }
+  }
+
+  function storeResult(serviceKind: ServiceKind, data: unknown) {
+    switch (serviceKind) {
+      case "historical": return setS1Result(data as S1Response);
+      case "roi": return setS2Result(data as S2Response);
+      case "compare": return setS3Result(data as S3Response);
+      case "priceAlert": return setS4Result(data as S4Response);
+      case "portfolio": return setS5Result(data as S5Response);
+      case "topMovers": return setS6Result(data as S6Response);
+      case "movingAverage": return setS7Result(data as S7Response);
+    }
+  }
+
+  async function executeAnalysis() {
+    clearResults();
+    if (!service || !kind) {
+      setError(`${serviceName || "This service"} is not registered right now, so it cannot be called.`);
+      return;
+    }
+
+    setLoading(true);
+    setError(null);
 
     try {
-      if (isPortfolio) {
-        const baseUrl = service?.url && (service.url.startsWith("http://") || service.url.startsWith("https://"))
-          ? service.url
-          : "http://localhost:5005";
-
-        const url = new URL("/api/portfolio", baseUrl);
-        url.searchParams.set("holdings", holdingsInput);
-        url.searchParams.set("startDate", startDate);
-        url.searchParams.set("endDate", endDate);
-        url.searchParams.set("investment", investment);
-
-        const res = await fetch(url.toString());
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
-        setS5Result(data);
-      } else if (isPriceAlert) {
-        const baseUrl = service?.url && (service.url.startsWith("http://") || service.url.startsWith("https://"))
-          ? service.url
-          : "http://localhost:5004";
-
-        const url = new URL("/api/price-alert", baseUrl);
-        url.searchParams.set("ticker", ticker);
-        url.searchParams.set("startDate", startDate);
-        url.searchParams.set("endDate", endDate);
-        url.searchParams.set("targetPrice", targetPrice);
-        url.searchParams.set("condition", alertCondition);
-
-        const res = await fetch(url.toString());
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
-        setS4Result(data);
-      } else if (isMovingAvg) {
-        const baseUrl = service?.url && (service.url.startsWith("http://") || service.url.startsWith("https://"))
-          ? service.url
-          : "http://localhost:5007";
-
-        const url = new URL("/api/moving-average", baseUrl);
-        url.searchParams.set("ticker", ticker);
-        url.searchParams.set("startDate", startDate);
-        url.searchParams.set("endDate", endDate);
-
-        const res = await fetch(url.toString());
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
-        setS7Result(data);
-      } else if (isCompare) {
-        const baseUrl = service?.url && (service.url.startsWith("http://") || service.url.startsWith("https://"))
-          ? service.url
-          : "http://localhost:5003";
-
-        const url = new URL("/api/compare", baseUrl);
-        url.searchParams.set("tickers", compareTickers);
-        url.searchParams.set("startDate", startDate);
-        url.searchParams.set("endDate", endDate);
-
-        const res = await fetch(url.toString());
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
-        setS3Result(data);
-      } else if (isTopMovers) {
-        const baseUrl = service?.url && (service.url.startsWith("http://") || service.url.startsWith("https://"))
-          ? service.url
-          : "http://localhost:5006";
-
-        const url = new URL("/api/top-movers", baseUrl);
-        url.searchParams.set("startDate", startDate);
-        url.searchParams.set("endDate", endDate);
-        url.searchParams.set("limit", limit);
-
-        const res = await fetch(url.toString());
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
-        setS6Result(data);
-      } else if (isRoi) {
-        const baseUrl = service?.url && (service.url.startsWith("http://") || service.url.startsWith("https://"))
-          ? service.url
-          : "http://localhost:5002";
-
-        const url = new URL("/api/roi", baseUrl);
-        url.searchParams.set("ticker", ticker);
-        url.searchParams.set("startDate", startDate);
-        url.searchParams.set("endDate", endDate);
-        url.searchParams.set("investment", investment);
-
-        const res = await fetch(url.toString());
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
-        setS2Result(data);
-      } else {
-        const baseUrl = service?.url && (service.url.startsWith("http://") || service.url.startsWith("https://"))
-          ? service.url
-          : "http://localhost:5001";
-
-        const url = new URL("/api/historical", baseUrl);
-        url.searchParams.set("ticker", ticker);
-        url.searchParams.set("startDate", startDate);
-        url.searchParams.set("endDate", endDate);
-
-        const res = await fetch(url.toString());
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
-        setS1Result(data);
+      const url = serviceEndpointUrl(service.url, ENDPOINT_BY_KIND[kind]);
+      for (const [key, value] of Object.entries(requestParams(kind))) {
+        url.searchParams.set(key, value);
       }
+
+      const res = await fetch(url.toString());
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || `The service answered with HTTP ${res.status}`);
+      storeResult(kind, data);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to execute service request");
+      if (err instanceof TypeError) {
+        setError(`${service.name} could not be reached. It may have just been shut down; check the catalog for available services.`);
+      } else {
+        setError(err instanceof Error ? err.message : "Failed to execute service request");
+      }
     } finally {
       setLoading(false);
     }
@@ -386,6 +361,9 @@ export function useServiceViewController() {
 
   return {
     serviceId,
+    service,
+    isUnavailable,
+    isRegistryLoading: catalog.isLoading,
     serviceName,
     serviceDesc,
     isRoi,
