@@ -4,6 +4,7 @@ import {
   parseCompareParams,
   computeCompanyMetrics,
   rankComparisons,
+  buildDailyCloses,
 } from '../lib/compare.js';
 
 const cache = new LRUCache(100, 5 * 60 * 1000);
@@ -56,6 +57,19 @@ export async function compareCompanies(req, res) {
       rowsByTicker.get(row.ticker).push(row);
     }
 
+    const calendarResult = await query(
+      `SELECT to_char(trade_date, 'YYYY-MM-DD') AS trade_date
+       FROM trading_days
+       WHERE trade_date >= $1 AND trade_date <= $2
+       ORDER BY trade_date ASC`,
+      [startDate, endDate]
+    );
+
+    // trading calendar, plus any date a company has that the calendar lacks
+    const dateSet = new Set(calendarResult.rows.map((r) => r.trade_date));
+    for (const row of pricesResult.rows) dateSet.add(String(row.trade_date).slice(0, 10));
+    const tradingDates = [...dateSet].sort();
+
     const metricsList = [];
     const excluded = [];
 
@@ -70,7 +84,7 @@ export async function compareCompanies(req, res) {
         excluded.push({ ticker: t, reason: 'No price data in selected date range' });
         continue;
       }
-      metricsList.push(computeCompanyMetrics(company, rows));
+      metricsList.push(computeCompanyMetrics(company, rows, tradingDates));
     }
 
     if (metricsList.length < 2) {
@@ -81,8 +95,11 @@ export async function compareCompanies(req, res) {
     }
 
     const comparisons = rankComparisons(metricsList);
+    const comparedTickers = comparisons.map((c) => c.ticker);
     const queryDurationMs =
-      (companiesResult.durationMs || 0) + (pricesResult.durationMs || 0);
+      (companiesResult.durationMs || 0) +
+      (pricesResult.durationMs || 0) +
+      (calendarResult.durationMs || 0);
 
     const payload = {
       serviceId: SERVICE_ID,
@@ -91,6 +108,8 @@ export async function compareCompanies(req, res) {
       bestPerformer: comparisons[0],
       worstPerformer: comparisons[comparisons.length - 1],
       comparisons,
+      tradingDaysInRange: tradingDates.length,
+      dailyCloses: buildDailyCloses(comparedTickers, rowsByTicker, tradingDates),
       excluded,
       cached: false,
       queryDurationMs,
