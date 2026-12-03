@@ -72,7 +72,6 @@ export function ArchitecturePage() {
           <Link className={styles.activeNav} to="/" aria-current="page">Architecture</Link>
           <Link to="/services">Service catalog</Link>
         </nav>
-        <span className={styles.environment}>IBM CLOUD · CODE ENGINE</span>
       </header>
 
       <section className={styles.hero}>
@@ -144,10 +143,7 @@ export function ArchitecturePage() {
             </div>
 
             <div className={styles.serviceNode}>
-              <div className={styles.serviceNodeHeading}>
-                <span className={styles.nodeTag}>ANALYSIS SERVICES</span>
-                <span className={styles.deploymentTag}>Each one deployed on its own</span>
-              </div>
+              <span className={styles.nodeTag}>ANALYSIS SERVICES</span>
               <div className={styles.servicePills}>
                 {["S1 · History", "S2 · ROI", "S3 · Compare", "S4 · Alerts", "S5 · Portfolio", "S6 · Movers", "S7 · Average"].map((item) => (
                   <span key={item}>{item}</span>
