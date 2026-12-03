@@ -9,6 +9,7 @@ export function createRouter({ role, peerSync }) {
       status: 'up',
       role,
       activeServices: store.list().length,
+      peerReachable: peerSync.isPeerAlive(),
       timestamp: new Date().toISOString(),
     });
   });
@@ -33,7 +34,7 @@ export function createRouter({ role, peerSync }) {
     res.json({ service, role });
   });
 
-  router.post('/register', async (req, res) => {
+  router.post('/register', (req, res) => {
     try {
       const record = store.register(req.body);
       peerSync.replicate('register', record);
@@ -64,11 +65,20 @@ export function createRouter({ role, peerSync }) {
     res.json({ status: 'ok', lastHeartbeat: record.lastHeartbeat, role });
   });
 
-  // Internal endpoint — peer registry pushes changes here
+  // Internal endpoint: the peer registry pushes changes here
   router.post('/sync', (req, res) => {
     const { action, payload } = req.body ?? {};
-    if (action === 'register' && payload) store.register(payload);
-    if (action === 'deregister' && payload?.serviceId) store.deregister(payload.serviceId);
+    try {
+      if (action === 'register') {
+        store.register(payload);
+      } else if (action === 'deregister' && payload?.serviceId) {
+        store.deregister(payload.serviceId);
+      } else {
+        return res.status(400).json({ error: 'Unsupported sync action' });
+      }
+    } catch (err) {
+      return res.status(400).json({ error: err.message });
+    }
     res.json({ status: 'ok' });
   });
 

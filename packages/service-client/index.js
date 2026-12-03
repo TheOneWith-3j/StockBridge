@@ -1,6 +1,20 @@
 const HEARTBEAT_INTERVAL_MS = 5_000;
 const REQUEST_TIMEOUT_MS = 3_000;
 
+function registryUrlsFromEnv(env) {
+  const urls = [
+    env.PRIMARY_REGISTRY_URL ?? 'http://localhost:4001',
+    env.BACKUP_REGISTRY_URL ?? 'http://localhost:4002',
+  ]
+    .map((u) => u.trim().replace(/\/+$/, ''))
+    .filter(Boolean);
+  return [...new Set(urls)];
+}
+
+// Registers a service with every configured registry and keeps the lease
+// alive with a heartbeat to each one. Registries are independent: if one is
+// down the others keep the service discoverable, and when it comes back the
+// heartbeat gets a 404 and the service registers there again.
 export function createServiceClient({
   serviceId,
   name,
@@ -8,99 +22,92 @@ export function createServiceClient({
   description = '',
   endpoints = [],
   version = '1.0.0',
+  registries = registryUrlsFromEnv(process.env),
+  fetchImpl = fetch,
+  logger = console,
 }) {
-  const registries = [
-    process.env.PRIMARY_REGISTRY_URL ?? 'http://localhost:4001',
-    process.env.BACKUP_REGISTRY_URL ?? 'http://localhost:4002',
-  ];
-
-  let activeIndex = 0;
+  const registration = { serviceId, name, url, description, endpoints, version };
+  const reachable = new Map(registries.map((r) => [r, true]));
   let heartbeatTimer = null;
+  let stopping = false;
 
-  function activeRegistry() {
-    return registries[activeIndex];
+  function post(registry, path, body) {
+    return fetchImpl(`${registry}${path}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    });
   }
 
-  function switchRegistry() {
-    const next = (activeIndex + 1) % registries.length;
-    console.warn(`[${serviceId}] Registry ${registries[activeIndex]} unreachable — switching to ${registries[next]}`);
-    activeIndex = next;
-  }
-
-  async function post(path, body, index = activeIndex) {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
-    try {
-      const res = await fetch(`${registries[index]}${path}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-        signal: controller.signal,
-      });
-      return res;
-    } finally {
-      clearTimeout(timeout);
+  function markReachable(registry, ok) {
+    if (reachable.get(registry) !== ok) {
+      if (ok) logger.log(`[${serviceId}] Registry ${registry} is reachable again`);
+      else logger.warn(`[${serviceId}] Registry ${registry} is unreachable`);
     }
+    reachable.set(registry, ok);
   }
 
-  async function registerAt(index) {
+  async function registerAt(registry) {
     try {
-      const res = await post('/api/register', {
-        serviceId, name, url, description, endpoints, version,
-      }, index);
+      const res = await post(registry, '/api/register', registration);
+      markReachable(registry, true);
       if (res.ok) {
-        console.log(`[${serviceId}] Registered with registry at ${registries[index]}`);
+        logger.log(`[${serviceId}] Registered with ${registry}`);
         return true;
       }
-      return false;
+      logger.warn(`[${serviceId}] ${registry} rejected registration (HTTP ${res.status})`);
     } catch {
-      return false;
+      markReachable(registry, false);
+    }
+    return false;
+  }
+
+  async function heartbeatAt(registry) {
+    try {
+      const res = await post(registry, `/api/heartbeat/${encodeURIComponent(serviceId)}`, {});
+      markReachable(registry, true);
+      // 404 means the registry restarted or evicted us, so register again.
+      if (res.status === 404 && !stopping) await registerAt(registry);
+    } catch {
+      markReachable(registry, false);
     }
   }
 
   async function register() {
-    const results = await Promise.all(registries.map((_registry, index) => registerAt(index)));
+    const results = await Promise.all(registries.map(registerAt));
     if (!results.some(Boolean)) {
-      console.error(`[${serviceId}] Could not register with any registry — will retry on next heartbeat`);
+      logger.error(`[${serviceId}] Could not register with any registry, retrying on the next heartbeat`);
     }
+    return results.some(Boolean);
   }
 
-  async function sendHeartbeat() {
-    try {
-      const res = await post(`/api/heartbeat/${serviceId}`, {});
-      if (res.status === 404) {
-        // Registry restarted and lost our record — re-register immediately
-        await register();
-      } else if (!res.ok) {
-        switchRegistry();
-      }
-    } catch {
-      switchRegistry();
-      await register();
-    }
-
-    await register();
-  }
-
-  async function deregister() {
-    clearInterval(heartbeatTimer);
-    try {
-      await post('/api/deregister', { serviceId });
-      console.log(`[${serviceId}] Deregistered cleanly`);
-    } catch {
-      // Best-effort — registry TTL will clean up the record on its own
-    }
+  async function sendHeartbeats() {
+    if (stopping) return;
+    await Promise.all(registries.map(heartbeatAt));
   }
 
   async function start() {
+    stopping = false;
     await register();
-
-    heartbeatTimer = setInterval(sendHeartbeat, HEARTBEAT_INTERVAL_MS);
+    heartbeatTimer = setInterval(sendHeartbeats, HEARTBEAT_INTERVAL_MS);
     heartbeatTimer.unref?.();
-
-    process.once('SIGINT', deregister);
-    process.once('SIGTERM', deregister);
   }
 
-  return { start, deregister };
+  async function deregister() {
+    if (stopping) return;
+    stopping = true;
+    clearInterval(heartbeatTimer);
+
+    await Promise.allSettled(
+      registries.map(async (registry) => {
+        const res = await post(registry, '/api/deregister', { serviceId });
+        if (res.ok || res.status === 404) {
+          logger.log(`[${serviceId}] Deregistered from ${registry}`);
+        }
+      }),
+    );
+  }
+
+  return { start, deregister, sendHeartbeats };
 }

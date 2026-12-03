@@ -3,5 +3,8 @@
   "version": "1.0.0",
   "type": "module",
   "description": "StockBridge Microservice Registration and Heartbeat Client",
-  "main": "index.js"
+  "main": "index.js",
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  }
 }
