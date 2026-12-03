@@ -3,6 +3,10 @@
 // A record goes unhealthy after TTL_MS without a heartbeat and is evicted
 // after EVICT_AFTER_MS. Deregistered ids are remembered for TOMBSTONE_MS so
 // a stale copy pulled from the peer registry cannot bring them back.
+//
+// Every change a client cares about is published through events.js.
+
+import { publish, EventType } from './events.js';
 
 export const TTL_MS = 15_000;
 export const EVICT_AFTER_MS = 30_000;
@@ -15,6 +19,19 @@ let sweepTimer = null;
 
 function statusFor(lastHeartbeat, now) {
   return now - lastHeartbeat > TTL_MS ? 'unhealthy' : 'healthy';
+}
+
+function sameListing(a, b) {
+  return a.url === b.url && a.name === b.name && a.description === b.description && a.version === b.version;
+}
+
+function publishChange(previous, current) {
+  if (!previous || !sameListing(previous, current)) {
+    publish(EventType.REGISTERED, current.serviceId, current);
+  } else if (previous.status !== current.status) {
+    const type = current.status === 'healthy' ? EventType.HEALTHY : EventType.UNHEALTHY;
+    publish(type, current.serviceId, current);
+  }
 }
 
 export function register(data, now = Date.now()) {
@@ -34,6 +51,7 @@ export function register(data, now = Date.now()) {
 
   tombstones.delete(serviceId);
   services.set(serviceId, record);
+  publishChange(existing && { ...existing }, record);
   return record;
 }
 
@@ -41,14 +59,18 @@ export function heartbeat(serviceId, now = Date.now()) {
   const entry = services.get(serviceId);
   if (!entry) return null;
 
+  const wasUnhealthy = entry.status !== 'healthy';
   entry.status = 'healthy';
   entry.lastHeartbeat = now;
+  if (wasUnhealthy) publish(EventType.HEALTHY, serviceId, entry);
   return entry;
 }
 
 export function deregister(serviceId, now = Date.now()) {
   tombstones.set(serviceId, now);
-  return services.delete(serviceId);
+  const removed = services.delete(serviceId);
+  if (removed) publish(EventType.DEREGISTERED, serviceId);
+  return removed;
 }
 
 export function find(serviceId) {
@@ -90,12 +112,14 @@ export function mergeSnapshot(entries, now = Date.now()) {
     const local = services.get(entry.serviceId);
     if (local && local.lastHeartbeat >= heartbeatAt) continue;
 
-    services.set(entry.serviceId, {
+    const merged = {
       ...entry,
       registeredAt: local?.registeredAt ?? entry.registeredAt,
       lastHeartbeat: heartbeatAt,
       status: statusFor(heartbeatAt, now),
-    });
+    };
+    services.set(entry.serviceId, merged);
+    publishChange(local && { ...local }, merged);
     changed.push(entry.serviceId);
   }
 
@@ -112,9 +136,11 @@ export function sweep(now = Date.now()) {
     if (silent > EVICT_AFTER_MS) {
       console.log(`[registry] Evicting ${id}, silent for ${Math.round(silent / 1000)}s`);
       services.delete(id);
+      publish(EventType.EVICTED, id);
     } else if (silent > TTL_MS && entry.status === 'healthy') {
       console.warn(`[registry] Marking ${id} unhealthy, no heartbeat for ${Math.round(silent / 1000)}s`);
       entry.status = 'unhealthy';
+      publish(EventType.UNHEALTHY, id, entry);
     }
   }
 

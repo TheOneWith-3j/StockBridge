@@ -1,8 +1,37 @@
 import { Router } from 'express';
 import * as store from './store.js';
+import { subscribe, subscriberCount } from './events.js';
+
+const KEEP_ALIVE_MS = 15_000;
+const CLIENT_RETRY_MS = 3_000;
 
 export function createRouter({ role, peerSync }) {
   const router = Router();
+
+  // Server-Sent Events stream of catalog changes. A subscriber gets the
+  // current catalog first, then one message per change.
+  router.get('/events', (req, res) => {
+    res.set({
+      'Content-Type': 'text/event-stream',
+      'Cache-Control': 'no-cache, no-transform',
+      Connection: 'keep-alive',
+      'X-Accel-Buffering': 'no',
+    });
+    res.flushHeaders();
+
+    res.write(`retry: ${CLIENT_RETRY_MS}\n`);
+    res.write(`event: snapshot\ndata: ${JSON.stringify({ role, services: store.list() })}\n\n`);
+
+    const unsubscribe = subscribe((event) => {
+      res.write(`id: ${event.id}\ndata: ${JSON.stringify({ ...event, role })}\n\n`);
+    });
+    const keepAlive = setInterval(() => res.write(': keep-alive\n\n'), KEEP_ALIVE_MS);
+
+    req.on('close', () => {
+      clearInterval(keepAlive);
+      unsubscribe();
+    });
+  });
 
   router.get('/health', (_req, res) => {
     res.json({
@@ -10,6 +39,7 @@ export function createRouter({ role, peerSync }) {
       role,
       activeServices: store.list().length,
       peerReachable: peerSync.isPeerAlive(),
+      eventSubscribers: subscriberCount(),
       timestamp: new Date().toISOString(),
     });
   });
