@@ -377,6 +377,11 @@
   background: #fff5f2;
 }
 
+.primaryActive {
+  border-color: #8fcfb8;
+  background: #f1faf6;
+}
+
 .backupActive {
   border-color: #e8ba70;
   background: #fff9ee;
