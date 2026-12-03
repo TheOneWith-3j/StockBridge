@@ -3,10 +3,8 @@ import * as store from './store.js';
 const SYNC_INTERVAL_MS = 4_000;
 const PEER_TIMEOUT_MS = 2_000;
 
-// Keeps the two registries in step. Changes are pushed to the peer as they
-// happen, and each side also pulls the peer's full catalog every few seconds
-// to repair anything a lost push missed. The first pull runs at startup, so a
-// registry that restarts gets its catalog back from the peer straight away.
+// Push changes to the peer as they happen and pull its full catalog every
+// few seconds to catch anything missed. First pull runs on startup.
 export function createPeerSync({ peerUrl, fetchImpl = fetch, logger = console }) {
   let peerAlive = false;
   let timer = null;
@@ -30,7 +28,7 @@ export function createPeerSync({ peerUrl, fetchImpl = fetch, logger = console })
         signal: AbortSignal.timeout(PEER_TIMEOUT_MS),
       });
     } catch {
-      // The next pull repairs a lost push.
+      // next pull will catch up
     }
   }
 

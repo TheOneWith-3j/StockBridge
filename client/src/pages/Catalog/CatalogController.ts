@@ -7,7 +7,7 @@ export function useCatalogController() {
   const [query, setQuery] = useState("");
   const [submittedQuery, setSubmittedQuery] = useState("");
 
-  // Send the search to the registry once the user pauses typing.
+  // debounce before hitting the registry
   useEffect(() => {
     const timer = window.setTimeout(() => setSubmittedQuery(query), SEARCH_DEBOUNCE_MS);
     return () => window.clearTimeout(timer);

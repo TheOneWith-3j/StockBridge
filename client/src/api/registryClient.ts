@@ -3,7 +3,7 @@ import type { RegistryResponse, RegistryRole, Service } from "./types";
 
 const REQUEST_TIMEOUT_MS = 2000;
 const RETRIES_PER_REGISTRY = 1;
-// While on a backup, check this often whether the primary is back.
+// how often to retry the primary while running on the backup
 const PRIMARY_PROBE_INTERVAL_MS = 15_000;
 
 let preferredRegistryIndex = 0;
@@ -55,9 +55,8 @@ function roleFor(index: number, reported?: string): RegistryRole {
   return index === 0 ? "primary" : "backup";
 }
 
-// Registries are tried in order of preference, starting with the last one that
-// answered. While running on a backup, the primary is retried every
-// PRIMARY_PROBE_INTERVAL_MS so the client fails back once it recovers.
+// last registry that answered goes first; the primary gets probed
+// periodically so we fail back once it is up again
 function registryOrder(count: number): number[] {
   const order = Array.from({ length: count }, (_, offset) => (preferredRegistryIndex + offset) % count);
   const probePrimary = preferredRegistryIndex !== 0 && Date.now() - lastPrimaryProbe >= PRIMARY_PROBE_INTERVAL_MS;
@@ -73,13 +72,13 @@ export async function searchServices(query: string): Promise<RegistryResponse> {
   let lastError: unknown = new RegistryClientError("No registry is configured.");
 
   for (const index of registryOrder(registryUrls.length)) {
-    // A failback probe gets one quick attempt so a dead primary costs little.
+    // only one try for the failback probe
     const retries = probingPrimary && index === 0 ? 0 : RETRIES_PER_REGISTRY;
     for (let attempt = 0; attempt <= retries; attempt += 1) {
       try {
         const { services, role } = await requestServices(registryUrls[index], query);
         if (index !== 0 && preferredRegistryIndex === 0) {
-          // Just failed over: wait a full probe interval before trying the primary again.
+          // just failed over, don't probe the primary right away
           lastPrimaryProbe = Date.now();
         }
         preferredRegistryIndex = index;

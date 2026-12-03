@@ -1,6 +1,4 @@
-// Publish/subscribe channel for catalog changes. The store publishes an event
-// whenever a service joins, leaves or changes health; subscribers (the SSE
-// stream in routes.js) receive every event in order.
+// In-process pub/sub for catalog changes, consumed by GET /events.
 
 const subscribers = new Set();
 let sequence = 0;

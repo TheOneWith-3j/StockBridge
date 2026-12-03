@@ -4,21 +4,15 @@ import { getConfig } from "./config";
 import { searchServices } from "./registryClient";
 import type { RegistryEvent } from "./types";
 
-// Polling is only a safety net while the event stream is up.
+// poll less often while the event stream is connected
 const POLL_WITH_STREAM_MS = 15_000;
 const POLL_WITHOUT_STREAM_MS = 4_000;
 const RECONNECT_DELAY_MS = 3_000;
 
 export const SERVICES_QUERY_KEY = ["services"] as const;
 
-/**
- * Subscribes to the registry's catalog event stream. Every published change
- * refreshes the cached catalog, so services appear and disappear as soon as
- * the registry knows about it. If the stream drops (for example because the
- * registry died), the catalog is re-polled at once, which is what triggers
- * failover to the next registry; the stream then reconnects to whichever
- * registry answered.
- */
+// Refetch the catalog on every registry event. When the stream drops we
+// refetch right away (that is what triggers failover) and reconnect later.
 export function useRegistryEvents(registryUrl: string | undefined) {
   const queryClient = useQueryClient();
   const [connected, setConnected] = useState(false);
@@ -40,7 +34,7 @@ export function useRegistryEvents(registryUrl: string | undefined) {
       try {
         setLastEvent(JSON.parse(message.data) as RegistryEvent);
       } catch {
-        // A malformed event still means the catalog changed.
+        // bad payload, still refresh
       }
       refresh();
     };
@@ -72,8 +66,7 @@ export function useServiceCatalog(search = "") {
     refetchInterval,
   });
 
-  // Search runs on the registry; the full list above keeps the totals and
-  // the registry badge current.
+  // search itself is done by the registry
   const matches = useQuery({
     queryKey: [...SERVICES_QUERY_KEY, term],
     queryFn: () => searchServices(term),

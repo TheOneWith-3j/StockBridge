@@ -11,10 +11,7 @@ function registryUrlsFromEnv(env) {
   return [...new Set(urls)];
 }
 
-// Registers a service with every configured registry and keeps the lease
-// alive with a heartbeat to each one. Registries are independent: if one is
-// down the others keep the service discoverable, and when it comes back the
-// heartbeat gets a 404 and the service registers there again.
+// Registers with every registry and sends each one its own heartbeat.
 export function createServiceClient({
   serviceId,
   name,
@@ -67,7 +64,7 @@ export function createServiceClient({
     try {
       const res = await post(registry, `/api/heartbeat/${encodeURIComponent(serviceId)}`, {});
       markReachable(registry, true);
-      // 404 means the registry restarted or evicted us, so register again.
+      // registry lost our record (restart or eviction)
       if (res.status === 404 && !stopping) await registerAt(registry);
     } catch {
       markReachable(registry, false);

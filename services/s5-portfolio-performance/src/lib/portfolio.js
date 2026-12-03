@@ -145,8 +145,7 @@ export function computePortfolioPerformance(validHoldings, initialInvestment) {
   const netProfit = finalValue - initialInvestment;
   const totalReturnPct = initialInvestment > 0 ? (netProfit / initialInvestment) * 100 : 0;
   const holdingDays = maxDays || 1;
-  // Compounding a few days of movement to a full year gives meaningless
-  // figures, so the annual rate is only reported for longer holdings.
+  // annualizing a few days of movement gives silly numbers
   const annualizedReturnPct =
     holdingDays >= MIN_DAYS_TO_ANNUALIZE && initialInvestment > 0 && finalValue > 0
       ? (Math.pow(finalValue / initialInvestment, 365 / holdingDays) - 1) * 100

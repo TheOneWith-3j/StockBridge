@@ -1,6 +1,6 @@
 export const SHORT_WINDOW = 20;
 export const LONG_WINDOW = 50;
-// FR3: the averages count as "Sideways" while they are within 1% of each other.
+// FR3: within 1% of each other counts as sideways
 export const SIDEWAYS_BAND = 0.01;
 
 export const Trend = Object.freeze({
@@ -10,8 +10,7 @@ export const Trend = Object.freeze({
   INSUFFICIENT: 'Insufficient data',
 });
 
-// Simple moving average of `values` over `window` entries ending at `endIndex`,
-// or null when there are not enough earlier values.
+// null until there's enough history
 export function simpleMovingAverage(values, window, endIndex) {
   if (endIndex + 1 < window) return null;
   let sum = 0;
@@ -32,8 +31,7 @@ function toDateString(value) {
   return value instanceof Date ? value.toISOString().slice(0, 10) : String(value).slice(0, 10);
 }
 
-// `rows` are ascending {trade_date, close_price} and may start before
-// `startDate` so the averages have their lookback history.
+// rows can start before startDate (lookback for the averages)
 export function buildSeries(rows, startDate, endDate) {
   const closes = rows.map((r) => Number(r.close_price));
   const series = [];
@@ -52,7 +50,7 @@ export function buildSeries(rows, startDate, endDate) {
   return series;
 }
 
-// FR2.2: explain missing averages instead of showing misleading numbers.
+// FR2.2: say why instead of showing a misleading average
 export function lookbackNotice(series) {
   const missing50 = series.filter((p) => p.sma50 === null);
   if (missing50.length === 0) return null;

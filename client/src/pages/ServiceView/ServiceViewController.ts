@@ -217,8 +217,7 @@ export type ServiceKind =
   | "topMovers"
   | "movingAverage";
 
-// Service ids start with their number from the services list (s1-..., s2-...),
-// which decides the analysis form. Everything else comes from the registry.
+// form is picked from the service id prefix (s1-, s2-, ...)
 const KIND_BY_PREFIX: Record<string, ServiceKind> = {
   s1: "historical",
   s2: "roi",
@@ -243,8 +242,7 @@ export function serviceKindOf(serviceId: string): ServiceKind | null {
   return KIND_BY_PREFIX[serviceId.toLowerCase().split("-")[0]] ?? null;
 }
 
-// Resolves an endpoint against the URL the service registered with, keeping
-// any path prefix it is mounted under.
+// keeps any base path that is part of the registered url
 export function serviceEndpointUrl(serviceUrl: string, path: string): URL {
   const base = new URL(serviceUrl, window.location.origin);
   if (!base.pathname.endsWith("/")) base.pathname += "/";

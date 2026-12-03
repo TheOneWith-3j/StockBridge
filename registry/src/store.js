@@ -1,10 +1,6 @@
-// In-memory service catalog with heartbeat-based expiry.
-//
-// A record goes unhealthy after TTL_MS without a heartbeat and is evicted
-// after EVICT_AFTER_MS. Deregistered ids are remembered for TOMBSTONE_MS so
-// a stale copy pulled from the peer registry cannot bring them back.
-//
-// Every change a client cares about is published through events.js.
+// In-memory service catalog. A record goes unhealthy after TTL_MS without a
+// heartbeat and is evicted after EVICT_AFTER_MS. Deregistered ids are kept
+// for TOMBSTONE_MS so a stale peer snapshot can't bring them back.
 
 import { publish, EventType } from './events.js';
 
@@ -82,7 +78,7 @@ export function list({ includeUnhealthy = false } = {}) {
   return includeUnhealthy ? all : all.filter((s) => s.status === 'healthy');
 }
 
-// Every whitespace-separated term must appear in the id, name or description.
+// every term has to match the id, name or description
 export function search(term) {
   const terms = String(term ?? '').toLowerCase().split(/\s+/).filter(Boolean);
   if (terms.length === 0) return list();
@@ -93,9 +89,8 @@ export function search(term) {
   });
 }
 
-// Merge a catalog copy received from the peer registry. The newest heartbeat
-// wins; nothing is deleted here, so a peer that restarted with an empty
-// catalog cannot wipe this one. Returns the ids that changed.
+// Newest heartbeat wins. Never deletes, so an empty catalog from a restarted
+// peer can't wipe ours.
 export function mergeSnapshot(entries, now = Date.now()) {
   const changed = [];
   if (!Array.isArray(entries)) return changed;

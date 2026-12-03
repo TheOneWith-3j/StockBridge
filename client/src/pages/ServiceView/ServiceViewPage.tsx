@@ -3,7 +3,7 @@ import { useServiceViewController } from "./ServiceViewController";
 import type { Mover } from "./ServiceViewController";
 import styles from "../../styles/ServiceView.module.css";
 
-// The 20 tickers the data loader keeps in the database.
+// same list as data-loader/config/tickers.json
 const DEFAULT_TICKERS = [
   "AAPL", "MSFT", "NVDA", "GOOGL", "META", "DIS", "AMZN", "TSLA", "WMT", "KO",
   "PG", "JPM", "BAC", "V", "JNJ", "UNH", "PFE", "XOM", "CVX", "BA"

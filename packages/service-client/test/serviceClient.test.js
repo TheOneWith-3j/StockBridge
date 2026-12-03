@@ -6,7 +6,7 @@ const quietLogger = { log() {}, warn() {}, error() {} };
 const PRIMARY = 'http://primary';
 const BACKUP = 'http://backup';
 
-// Fake registry network: `handlers[registry]` decides each response.
+// handlers[registry](path) returns a status code or 'down'
 function createNetwork(handlers) {
   const calls = [];
   const fetchImpl = async (url, init) => {

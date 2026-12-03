@@ -116,8 +116,7 @@ export async function calculateROI(req, res) {
     const diffTime = Math.abs(endDay.getTime() - startDay.getTime());
     const daysHeld = Math.max(1, Math.ceil(diffTime / (1000 * 60 * 60 * 24)));
 
-    // Compounding a few days of movement to a full year gives meaningless
-    // figures, so the annual rate is only reported for longer holdings.
+    // annualizing a few days of movement gives silly numbers
     const annualizedROI = daysHeld >= MIN_DAYS_TO_ANNUALIZE
       ? (Math.pow(sellPrice / buyPrice, 365 / daysHeld) - 1) * 100
       : null;

@@ -30,8 +30,7 @@ function shutdown() {
   store.stopSweep();
   peerSync.stop();
   server.close(() => process.exit(0));
-  // Give in-flight requests a moment, then drop open event streams, which
-  // would otherwise keep close() waiting.
+  // open SSE connections would keep close() waiting forever
   setTimeout(() => server.closeAllConnections?.(), 1_000).unref();
   setTimeout(() => process.exit(0), 3_000).unref();
 }

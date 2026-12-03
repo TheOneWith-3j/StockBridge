@@ -18,8 +18,7 @@ function isValidCalendarDate(dateStr) {
   );
 }
 
-// Prices inside the range plus the LONG_WINDOW - 1 trading days before it,
-// which is exactly what the first 50-day average in the range needs.
+// range + the 49 trading days before it, needed for the first 50-day SMA
 const PRICES_SQL = `
   SELECT trade_date, close_price
     FROM daily_stock_prices

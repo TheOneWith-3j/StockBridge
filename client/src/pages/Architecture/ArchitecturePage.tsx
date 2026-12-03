@@ -16,7 +16,7 @@ const demoCopy: Record<DemoStep, { title: string; description: string }> = {
   discovery: {
     title: "Find services at runtime",
     description:
-      "The client asks the registry for the current catalog. It uses the returned service URL instead of relying on a hard-coded analysis-service address.",
+      "The client asks the registry for the current catalog and subscribes to its event stream, so a service that registers or shuts down shows up or disappears without a refresh. It calls the URL the registry returns, never a hard-coded address.",
   },
   analysis: {
     title: "Send one request to one service",
@@ -26,7 +26,7 @@ const demoCopy: Record<DemoStep, { title: string; description: string }> = {
   failover: {
     title: "Keep discovery available",
     description:
-      "If the primary registry cannot answer, the client tries the backup. This control is a visual simulation only; it does not stop or change either live registry.",
+      "If the primary registry cannot answer, the client switches to the backup and subscribes to its events instead, then returns to the primary once it recovers. This control is a visual simulation only; it does not stop or change either live registry.",
   },
 };
 
@@ -122,25 +122,25 @@ export function ArchitecturePage() {
             </div>
 
             <div className={`${styles.connector} ${styles.downConnector}`}>
-              <span>GET service catalog</span><i />
+              <span>Catalog query + event stream (pub/sub)</span><i />
             </div>
 
             <div className={styles.registryPair}>
               <div className={primaryRegistryClassName}>
                 <span className={styles.nodeTag}>REGISTRY · PRIMARY</span>
                 <strong>Primary registry</strong>
-                <span>Soft-state registrations</span>
+                <span>Answers the client · publishes catalog events</span>
               </div>
-              <div className={styles.registryLink}><span>reconcile</span><i /></div>
+              <div className={styles.registryLink}><span>sync both ways</span><i /></div>
               <div className={backupRegistryClassName}>
                 <span className={styles.nodeTag}>REGISTRY · BACKUP</span>
                 <strong>Backup registry</strong>
-                <span>Independent failover target</span>
+                <span>Answers the client on failover · publishes events</span>
               </div>
             </div>
 
             <div className={`${styles.connector} ${styles.downConnector}`}>
-              <span>HTTP/JSON · discovered URL</span><i />
+              <span>Register + heartbeat to both · client calls the discovered URL</span><i />
             </div>
 
             <div className={styles.serviceNode}>

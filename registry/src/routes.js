@@ -8,8 +8,7 @@ const CLIENT_RETRY_MS = 3_000;
 export function createRouter({ role, peerSync }) {
   const router = Router();
 
-  // Server-Sent Events stream of catalog changes. A subscriber gets the
-  // current catalog first, then one message per change.
+  // SSE: snapshot first, then one message per catalog change
   router.get('/events', (req, res) => {
     res.set({
       'Content-Type': 'text/event-stream',
@@ -95,7 +94,7 @@ export function createRouter({ role, peerSync }) {
     res.json({ status: 'ok', lastHeartbeat: record.lastHeartbeat, role });
   });
 
-  // Internal endpoint: the peer registry pushes changes here
+  // peer registry pushes changes here
   router.post('/sync', (req, res) => {
     const { action, payload } = req.body ?? {};
     try {
